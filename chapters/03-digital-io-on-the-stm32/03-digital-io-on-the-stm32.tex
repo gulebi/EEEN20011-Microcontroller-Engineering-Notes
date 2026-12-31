@@ -1,0 +1,294 @@
+\documentclass[../../MCU_Notes.tex]{subfiles}
+
+\begin{document}
+
+\noteschapter{3}{Digital I/O on the STM32}
+
+% Source: Week 1 Lecture 3 Asynchronous Notes Digital IO on the STM32.pdf (2026/27).
+
+\section{Learning Outcomes}
+
+By the end of this lecture students will be able to:
+\begin{itemize}
+    \item Describe the capabilities of a GPIO pin in terms of simple digital I/O on a microcontroller
+    \item Identify the hardware elements used in a GPIO pin
+    \item Explain the roles of pull-up and pull-down resistors; and open-collector and push-pull configurations in digital I/O stages
+    \item Explain the considerations required to determine how GPIO pins should be configured to interact with external circuitry
+    \item Recognise the registers that are used to configure, read or write GPIO pins on the STM32
+\end{itemize}
+
+\section{General-Purpose Input/Output (GPIO)}
+
+\textbf{GPIO} pins provide basic digital input or output. The direction must be configured before the pin is used and is defined relative to the microcontroller.
+
+The nominal digital logic levels on the STM32 are logic 0 (0\,V) and logic 1 (3.3\,V).
+
+Whether logic 0 or logic 1 activates an external device depends on its electrical connections. An \textbf{active-high} device is activated by logic 1, whereas an \textbf{active-low} device is activated by logic 0.
+
+\subsection{GPIO Ports}
+
+GPIO pins are grouped into \textbf{ports}. For example, PA5 denotes pin 5 of port A. The STM32F401 has GPIO ports A, B, C, D, E and H, connected to the AHB1 bus. Ports A--E have 16 I/O lines (\texttt{[15:0]}), whereas port H only has two (\texttt{[1:0]}).
+
+GPIO port width is not necessarily equal to the CPU's \textbf{word length}, contrary to what is stated in Lecture 3. The Cortex-M4 has a 32-bit word length (4 bytes), whereas the STM32F401 GPIO ports have up to 16 I/O lines.
+
+Not all GPIO pins are physically available on every package. The STM32F401RE has 64 physical pins, of which 50 can be used as GPIO. The remaining pins include power, ground, reset and other dedicated pins. Port E exists in the STM32F401 peripheral architecture, but its pins are not exposed on the 64-pin STM32F401RE package.
+
+In \textbf{alternate function} mode, a pin is connected to an on-chip peripheral for digital input or output, \textit{e.g. USART signals}. Analogue mode is separate and provides access to analogue peripherals, \textit{e.g. ADC inputs}. Configuring a pin for either mode reduces the number available for ordinary GPIO.
+
+\section{Architecture of GPIO Pins}
+
+A GPIO pin contains input and output circuitry, configuration registers, selectable pull-up and pull-down resistors and \textbf{protection diodes}, which help protect internal circuitry by limiting voltage spikes.
+
+\begin{figure}[H]
+    \centering
+    % Original diagram extracted from Lecture 3, slide 9 (2026/27), for local revision.
+    % Highlight coordinates are based on the basic digital paths marked on slides 10 and 11.
+    \begin{tikzpicture}
+        \node[anchor=south west, inner sep=0pt, outer sep=0pt] (gpio) at (0,0)
+            {\includegraphics[width=\linewidth]{\subfix{assets/lecture-03-gpio-architecture-000.png}}};
+        \begin{scope}[x={(gpio.south east)}, y={(gpio.north west)}, line cap=round, line join=round, line width=3.2pt, opacity=0.5]
+            % Input: I/O pin -> Schmitt trigger -> IDR -> software.
+            \draw[yellow] (0.90460,0.45616) -- (0.77769,0.45616)
+                -- (0.77627,0.63708) -- (0.03057,0.63708);
+            % Output: software -> BSRR -> ODR -> multiplexer -> output driver -> I/O pin.
+            \draw[cyan!75!blue] (0.04922,0.42370) -- (0.18329,0.42370)
+                -- (0.18329,0.30936) -- (0.28725,0.30936)
+                -- (0.28725,0.26177) -- (0.42350,0.26177)
+                -- (0.43782,0.24382) -- (0.77769,0.24382)
+                -- (0.77769,0.44016) -- (0.90460,0.44016);
+        \end{scope}
+    \end{tikzpicture}
+    \caption{GPIO architecture with the basic digital input path (yellow) and output path (blue) highlighted.}
+\end{figure}
+
+\subsection{Input Path}
+
+\begin{itemize}
+    \item The voltage at the I/O pin passes through a \textbf{Schmitt trigger}, which converts it into a digital logic level. It uses \textbf{hysteresis}, with different rising and falling voltage thresholds, retaining its previous state between them to reduce unwanted switching caused by noise.
+    \item The digital state is captured in the \textbf{Input Data Register (IDR)}, which can be read by software.
+    \item The alternate function input connects the digital signal after the Schmitt trigger to an on-chip peripheral. The analogue input bypasses the Schmitt trigger.
+\end{itemize}
+
+\subsection{Output Path}
+
+\begin{itemize}
+    \item Software can write to the \textbf{Bit Set/Reset Register (BSRR)} to change individual bits in the \textbf{Output Data Register (ODR)}. It can also read or write the ODR directly.
+    \item A \textbf{multiplexer} selects the output signal from either the ODR or an on-chip peripheral (alternate function output).
+    \item The output control circuitry operates the output driver transistors to establish the electrical state of the I/O pin according to its configuration.
+\end{itemize}
+
+\section{Electrical Configuration of GPIO}
+
+GPIO pins have configurable input pull resistors (pull-up, pull-down or neither) and output driver modes (push-pull, open-drain or disabled). The supply rails used in the following circuits are $V_{\mathrm{DD}}$ (positive supply voltage, 3.3\,V) and $V_{\mathrm{SS}}$ (ground reference, 0\,V).
+
+\subsection{Pull-up and Pull-down Resistors}
+
+A \textbf{floating} input has no well-defined voltage when not actively driven. Pull-up and pull-down resistors provide a defined default state under these conditions.
+
+\begin{itemize}
+    \item \textbf{Pull-up}: connects the pin to $V_{\mathrm{DD}}$ through a resistor, providing logic 1 when the input is not actively driven.
+    \item \textbf{Pull-down}: connects the pin to $V_{\mathrm{SS}}$ through a resistor, providing logic 0 when the input is not actively driven.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}[t]{0.48\linewidth}
+        \centering
+        \begin{circuitikz}[european resistors]
+            \draw (0,4) node[above] {$V_{\mathrm{DD}}$}
+                to[R,l=$R_{\mathrm{PU}}$] (0,2)
+                to[nos,l_=Button] (0,0) node[ground] {};
+            \draw (0,2) node[circ] {} -- (2,2) node[ocirc] {} node[right] {Input};
+        \end{circuitikz}
+        \caption{Digital input with pull-up resistor.}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.48\linewidth}
+        \centering
+        \begin{circuitikz}[european resistors]
+            \draw (0,4) node[above] {$V_{\mathrm{DD}}$}
+                to[nos,l_=Button] (0,2)
+                to[R,l=$R_{\mathrm{PD}}$] (0,0) node[ground] {};
+            \draw (0,2) node[circ] {} -- (2,2) node[ocirc] {} node[right] {Input};
+        \end{circuitikz}
+        \caption{Digital input with pull-down resistor.}
+    \end{minipage}
+\end{figure}
+
+In these circuits, a button connected to ground produces an active-low input with a pull-up resistor. A button connected to $V_{\mathrm{DD}}$ produces an active-high input with a pull-down resistor.
+
+\subsection{Push-Pull and Open-Drain Outputs}
+
+\begin{itemize}
+    \item \textbf{Push-pull}: uses a P-channel and an N-channel MOSFET to actively drive the output pin to either $V_{\mathrm{DD}}$ or $V_{\mathrm{SS}}$.
+    \item \textbf{Open-drain}: uses an N-channel MOSFET to pull the output pin to $V_{\mathrm{SS}}$. When the transistor is off, the output driver is in a \textbf{high-impedance (Hi-Z)} state, meaning that it actively drives neither logic level. A pull-up resistor can provide the high level.
+    \item \textbf{Disabled}: both output transistors are switched off, leaving the output driver in a high-impedance state. The pin may still be driven by external circuitry or a pull resistor.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}[b]{0.48\linewidth}
+        \centering
+        \begin{circuitikz}[european resistors]
+            \node[pmos] (p) at (0,2.9) {};
+            \node[nmos] (n) at (0,1.1) {};
+            \draw (p.S) -- ++(0,0.5) node[above] {$V_{\mathrm{DD}}$};
+            \draw (p.D) -- coordinate[midway] (outp) (n.D);
+            \draw (n.S) -- ++(0,-0.4) node[ground] {};
+            \draw (outp) node[circ] {} -- ++(1.0,0) node[ocirc] {} node[right] {Output};
+            \draw (p.G) -- ++(-0.45,0) node[left,font=\small] {P-MOS control};
+            \draw (n.G) -- ++(-0.45,0) node[left,font=\small] {N-MOS control};
+        \end{circuitikz}
+        \caption{Diagram of a push-pull output stage.}
+    \end{minipage}\hfill
+    \begin{minipage}[b]{0.48\linewidth}
+        \centering
+        \begin{circuitikz}[european resistors]
+            \node[nmos] (od) at (0,1.1) {};
+            \draw (od.S) -- ++(0,-0.4) node[ground] {};
+            \draw (od.D) -- ++(0,0.5) coordinate (outd);
+            \draw (outd) node[circ] {} to[R,l={(Optional) $R_{\mathrm{PU}}$}] ++(0,2) node[above] {$V_{\mathrm{DD}}$};
+            \draw (outd) -- ++(1.0,0) node[ocirc] {} node[right] {Output};
+            \draw (od.G) -- ++(-0.45,0) node[left,font=\small] {N-MOS control};
+        \end{circuitikz}
+        \caption{Diagram of an open-drain output stage with a pull-up resistor.}
+    \end{minipage}
+\end{figure}
+
+An \textbf{open-collector} output has the same operating principle as open-drain, but uses a bipolar transistor instead of a MOSFET.
+
+\subsection{Choice of Electrical Configuration}
+
+The appropriate configuration depends on the external circuitry and the required behaviour in both driven and undriven states. Pull-up and pull-down resistors give undriven inputs defined logic levels, improving signal stability and reducing susceptibility to electrical noise. Push-pull actively establishes both logic levels, whereas open-drain permits connected devices to pull a shared line low and release it when inactive.
+
+\section{GPIO Registers}
+
+GPIO ports are memory-mapped peripherals within the peripheral address region (\texttt{0x40000000}--\texttt{0x5FFFFFFF}). Each port has ten adjacent 32-bit registers with the same layout, where \texttt{x} in \texttt{GPIOx} identifies the port. The address of a register is its port's base address plus its address offset.
+
+The seven registers studied in detail in this course are:
+
+\begin{center}
+    \begin{tabular}{@{}L{3.0cm}L{1.2cm}L{1.6cm}L{5.9cm}@{}}
+        \hline
+        \textbf{Register} & \textbf{Offset} & \textbf{Bits/pin} & \textbf{Name and function} \\
+        \hline
+        \texttt{GPIOx\_MODER} & 0x00 & 2 & Mode register: input, output, alternate function or analogue. \\
+        \texttt{GPIOx\_OTYPER} & 0x04 & 1 & Output type register: push-pull or open-drain. \\
+        \texttt{GPIOx\_OSPEEDR} & 0x08 & 2 & Output speed register: low, medium, high or very high. \\
+        \texttt{GPIOx\_PUPDR} & 0x0C & 2 & Pull-up/pull-down register: pull-up, pull-down or neither. \\
+        \texttt{GPIOx\_IDR} & 0x10 & 1 & Input data register (read-only). \\
+        \texttt{GPIOx\_ODR} & 0x14 & 1 & Output data register (read/write). \\
+        \texttt{GPIOx\_BSRR} & 0x18 & 2 & Bit set/reset register: changes individual output bits (write-only). \\
+        \hline
+    \end{tabular}
+\end{center}
+
+% The remaining registers are LCKR (configuration lock), AFRL and AFRH (alternate-function selection). Register details are provided in the reference manual.
+
+\subsection{GPIO Mode and Configuration Registers}
+
+\texttt{MODER} uses two bits for each pin, allowing four possible modes. A 16-pin port therefore requires a 32-bit register with $16\times2=32$ bits.
+
+Here is a summary of the encoding of MODER and OSPEEDR registers:
+\begin{center}
+    \begin{tabular}{lll}
+        \hline
+        \textbf{Encoding} & \textbf{MODER} & \textbf{OSPEEDR} \\
+        \hline
+        \texttt{00} & Input & Low \\
+        \texttt{01} & Output & Medium \\
+        \texttt{10} & Alternate function & High \\
+        \texttt{11} & Analogue & Very high \\
+        \hline
+    \end{tabular}
+\end{center}
+
+\texttt{OTYPER} uses one bit per pin (0: push-pull, 1: open-drain). \texttt{PUPDR} uses two bits per pin (00: neither, 01: pull-up, 10: pull-down). OTYPER, IDR and ODR use one bit per GPIO pin. Therefore, in a 16-pin port, only bits 0–15 of these 32-bit registers are used.
+
+After reset, most GPIO pins are configured as inputs and the default output type is push-pull.
+
+\subsection{Reading and Writing Individual Pins}
+
+Each pin corresponds to one bit in IDR and ODR. These registers cover an entire GPIO port and are accessed in 16-bit or 32-bit quantities. \textbf{Bit masking} uses bitwise operations to select, set or clear individual bits without affecting the others.
+
+\texttt{BSRR} allows individual output bits to be changed without first reading and modifying ODR:
+\begin{itemize}
+    \item Writing 1 to bits 0--15 sets the corresponding output bits to logic 1.
+    \item Writing 1 to bits 16--31 resets the corresponding output bits to logic 0.
+    \item Writing 0 to any bit has no effect.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[every node/.style={font=\small}]
+        \draw (0,0) rectangle (6,0.8);
+        \draw (6,0) rectangle (12,0.8);
+        \node at (3,0.4) {Reset};
+        \node at (9,0.4) {Set};
+        \node[above] at (0,0.8) {31};
+        \node[above] at (5.8,0.8) {16};
+        \node[above] at (6.2,0.8) {15};
+        \node[above] at (12,0.8) {0};
+    \end{tikzpicture}
+    \caption{32-bit GPIO bit set/reset register (BSRR).}
+\end{figure}
+
+The following example assumes PA5 has already been configured as a digital output. The mask \verb|1U << 5| selects bit 5. OR sets it and AND with the inverted mask clears it. BSRR achieves the same result without reading ODR first:
+
+\begin{verbatim}
+GPIOA->ODR |= (1U << 5);   // Set PA5
+GPIOA->ODR &= ~(1U << 5);  // Clear PA5
+
+GPIOA->BSRR = (1U << 5);   // Set PA5
+GPIOA->BSRR = (1U << 21);  // Reset PA5
+\end{verbatim}
+
+\subsection{GPIO Speed}
+
+OSPEEDR controls the electrical switching speed of an output pin. Illustrative frequencies for low, medium, high and very high are 4, 25, 50 and 100\,MHz respectively. These are not fixed output frequencies, as achievable switching rates depend on the pin configuration and load.
+
+There is a \textbf{power-performance trade-off}: faster transitions can support higher switching rates but may increase power consumption and electromagnetic interference. The speed should therefore match the requirements of the connected device.
+
+\section{Pulse Width Modulation (PWM)}
+
+PWM generates a periodic digital signal with a variable \textbf{duty cycle}, the percentage of each period during which the signal remains high:
+\[
+    D = \frac{T_{\mathrm{on}}}{T}\times100\%
+\]
+
+Here $T_{\mathrm{on}}$ is the duration of the high state and $T$ is the signal period.
+
+PWM can be configured by software and generated continuously by hardware such as timers. Timer-based PWM is discussed later in the course.
+
+\section{Mbed Digital I/O}
+
+Mbed provides the \texttt{DigitalIn} and \texttt{DigitalOut} classes, abstracting the low-level GPIO register configuration. The following example reads the active-low user button on PC13 and controls the LED on PA5:
+
+\begin{verbatim}
+#include "mbed.h"
+
+DigitalIn button(PC_13);
+DigitalOut led(PA_5);
+
+int main() {
+    while (true) {
+        led = !button;
+    }
+}
+\end{verbatim}
+
+\section{Self-Assessment Questions}
+
+\begin{enumerate}
+    \item What is GPIO, and why is not every physical microcontroller pin available for general-purpose I/O?
+    \item Define word length and explain why a 32-bit CPU can have 16-pin GPIO ports.
+    \item Draw the digital, analogue and alternate function paths of a GPIO pin. Explain the roles of the Schmitt trigger, its hysteresis and the multiplexer.
+    \item Explain a floating input and the roles of pull-up and pull-down resistors. Which resistor is appropriate for an active-low push button connected to ground?
+    \item Draw and compare push-pull and open-drain output stages. Explain high impedance and the disabled output mode. How does open-collector differ from open-drain?
+    \item State the function of MODER, OTYPER, OSPEEDR, PUPDR, IDR, ODR and BSRR.
+    \item Why does MODER use two bits per GPIO pin while ODR uses only one?
+    \item Explain bit masking and write a register-level expression to set or clear pin 5. Which BSRR bits perform the same operations?
+    \item Why might a lower GPIO output speed be preferable to the highest setting?
+    \item Explain the duty cycle of a PWM signal and calculate it for a 2\,ms period with a high time of 0.5\,ms.
+\end{enumerate}
+
+\end{document}

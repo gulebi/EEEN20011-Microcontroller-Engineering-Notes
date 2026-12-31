@@ -1,0 +1,287 @@
+\documentclass[../../MCU_Notes.tex]{subfiles}
+
+\begin{document}
+
+\noteschapter{2}{The STM32F401RE Microcontroller}
+
+% Source: Week 1 Lecture 2 Asynchronous Notes The STM32F401RE Microcontroller.pdf (2026/27).
+
+\section{Learning Outcomes}
+
+By the end of this lecture students will be able to:
+\begin{itemize}
+    \item Identify the Nucleo-64 board, STM32 Microcontroller and Nucleo Application Shield
+    \item Describe the role of the Cortex M4 within the context of the STM32F401RE microcontroller
+    \item Explain the role of a pipeline in the context of how a CPU executes code
+    \item Describe the way in which the Cortex M4 interacts with on-chip peripheral devices
+    \item List the five ways in which the STM32 microcontroller can be programmed
+\end{itemize}
+
+\section{Hardware}
+
+\begin{itemize}
+    \item \textbf{Nucleo-64}: development board with a USB connector, GPIO connectors, reset button, user button and user LED.
+    \item \textbf{STM32F401RE}: microcontroller mounted on the Nucleo-64 board.
+    \item \textbf{Nucleo Application Shield}: additional board that plugs into the Nucleo-64 to provide application-specific hardware.
+\end{itemize}
+
+\section{Microcontroller Architecture}
+
+\begin{itemize}
+    \item \textbf{CPU (Central Processing Unit)}: executes program instructions.
+    \item \textbf{Core}: comprises the CPU and supporting hardware, including interfaces to the rest of the microcontroller.
+    \item \textbf{Microprocessor}: a CPU implemented as an integrated circuit.
+    \item \textbf{Microcontroller}: incorporates the core, memory, GPIO, on-chip peripherals and buses on a single integrated circuit.
+\end{itemize}
+
+Arm develops the Cortex-M4 core. Within it, the CPU uses an \textbf{ALU (Arithmetic Logic Unit)} to perform arithmetic and logical operations. The version used in the STM32F401RE also has an \textbf{FPU (Floating-Point Unit)} for floating-point arithmetic in hardware. STMicroelectronics incorporates this core in the microcontroller alongside its memory and peripheral devices.
+
+\subsection{Buses}
+
+A \textbf{bus} is a communication pathway used to transfer data, addresses and control signals between hardware components. The STM32 uses buses based on Arm's AMBA (Advanced Microcontroller Bus Architecture):
+
+\begin{itemize}
+    \item \textbf{AHB (Advanced High-performance Bus)}: connects the CPU to memory and high-performance peripheral devices. GPIO ports are connected through AHB1.
+    \item \textbf{APB (Advanced Peripheral Bus)}: connects groups of on-chip peripherals, \textit{e.g. ADCs and timers}. It generally has lower performance and power consumption than AHB. On the STM32F401RE, APB1 and APB2 support different maximum clock frequencies.
+    \item \textbf{Bus bridge}: connects AHB to APB, allowing the CPU to access APB peripherals.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[every node/.style={font=\small}, block/.style={draw, rounded corners, minimum width=2.65cm, minimum height=0.85cm, align=center}, bus/.style={draw, minimum width=11.8cm, minimum height=0.5cm, align=center}]
+        \node[block] (core) at (-4.4,0) {Cortex-M4\\84\,MHz max.};
+        \node[block] (flash) at (-1.45,0) {Flash\\512\,KiB};
+        \node[block] (sram) at (1.45,0) {SRAM\\96\,KiB};
+        \node[block] (gpio) at (4.4,0) {GPIO\\(AHB1)};
+        \node[bus] (ahb) at (0,-1.2) {AHB bus matrix};
+        \foreach \component in {core,flash,sram,gpio} {
+            \draw[<->] (\component.south) -- (\component.south |- ahb.north);
+        }
+        \node[block] (bridge1) at (-3,-2.3) {Bus bridge};
+        \node[block] (bridge2) at (3,-2.3) {Bus bridge};
+        \node[bus, minimum width=5.65cm] (apb1) at (-3,-3.4) {APB1 (42\,MHz max.)};
+        \node[bus, minimum width=5.65cm] (apb2) at (3,-3.4) {APB2 (84\,MHz max.)};
+        \draw[<->] (bridge1.north |- ahb.south) -- (bridge1.north);
+        \draw[<->] (bridge2.north |- ahb.south) -- (bridge2.north);
+        \draw[<->] (bridge1.south) -- (apb1.north);
+        \draw[<->] (bridge2.south) -- (apb2.north);
+        \node[block] (timers) at (-4.4,-4.6) {TIM2--TIM5};
+        \node[block] (serial1) at (-1.6,-4.6) {USART2};
+        \node[block] (adc) at (1.6,-4.6) {ADC1};
+        \node[block] (serial2) at (4.4,-4.6) {USART1};
+        \foreach \component in {timers,serial1} {
+            \draw[<->] (\component.north) -- (\component.north |- apb1.south);
+        }
+        \foreach \component in {adc,serial2} {
+            \draw[<->] (\component.north) -- (\component.north |- apb2.south);
+        }
+    \end{tikzpicture}
+    \caption{Simplified STM32F401RE architecture showing the core, memory, bus bridges and selected peripherals.}
+\end{figure}
+
+\section{CPU Operation and Pipelining}
+
+The Cortex-M4 is a \textbf{RISC (Reduced Instruction Set Computer)} processor with a three-stage pipeline. RISC architectures use relatively simple instructions to facilitate efficient decoding and execution. The Cortex-M4 has a 32-bit \textbf{word length}, the number of bits in its natural unit of data (4 bytes in this case). Its key architectural characteristics describe how it stores data, addresses memory and encodes instructions:
+\begin{itemize}
+    \item \textbf{General-purpose registers}: small, fast storage locations within the CPU used to hold data, memory addresses and intermediate calculation results. Each Cortex-M4 general-purpose register holds one 32-bit word.
+    \item \textbf{Address space}: the range of addresses the CPU can use to access memory and peripheral registers. A 32-bit address space contains $2^{32}$ distinct byte addresses.
+    \item \textbf{Instruction encoding}: the binary representation of a machine instruction specifying an operation and its operands. Cortex-M4 Thumb instructions may be 16 or 32 bits long, independently of the register width.
+\end{itemize}
+
+An instruction passes through three stages:
+\begin{enumerate}
+    \item \textbf{Fetch}: obtain an instruction from program memory and load it into the \textbf{instruction register}, which holds the instruction for processing.
+    \item \textbf{Decode}: determine the operation specified by the instruction.
+    \item \textbf{Execute}: perform the operation.
+\end{enumerate}
+
+\textbf{Pipelining} allows different stages of successive instructions to execute concurrently, increasing instruction throughput. It does not necessarily reduce the latency of an individual instruction.
+
+\begin{center}
+    \textbf{Without pipelining}
+
+    \begin{tabular}{lcccccc}
+        \hline
+        Cycle & 1 & 2 & 3 & 4 & 5 & 6 \\
+        \hline
+        Instruction 1 & F & D & E & & & \\
+        Instruction 2 & & & & F & D & E \\
+        \hline
+    \end{tabular}
+
+    \textbf{With pipelining}
+
+    \begin{tabular}{lcccccc}
+        \hline
+        Cycle & 1 & 2 & 3 & 4 & 5 & 6 \\
+        \hline
+        Instruction 1 & F & D & E & & & \\
+        Instruction 2 & & F & D & E & & \\
+        Instruction 3 & & & F & D & E & \\
+        Instruction 4 & & & & F & D & E \\
+        \hline
+    \end{tabular}
+\end{center}
+
+In an ideal three-stage pipeline, a new instruction can complete every clock cycle once the pipeline is filled. Four instructions take six cycles instead of twelve, assuming one cycle per stage and no stalls.
+
+\section{Cortex-M4 Registers}
+
+The \textbf{register bank} is a collection of fast storage locations within the CPU. The Cortex-M4 has 16 main registers, R0--R15:
+
+\begin{center}
+    \begin{tabular}{llL{7.1cm}}
+        \hline
+        \textbf{Register} & \textbf{Name} & \textbf{Function} \\
+        \hline
+        R0--R12 & GPR & General-purpose registers for working data. \\
+        R13 & SP & Stack Pointer, points to the current stack position. \\
+        R14 & LR & Link Register, holds the return address after a function call. \\
+        R15 & PC & Program Counter, controls instruction sequencing by holding an instruction address. \\
+        \hline
+    \end{tabular}
+\end{center}
+
+R0--R7 are low registers and R8--R12 are high registers. The compiler allocates general-purpose registers when generating machine code.
+
+The PSR (Program Status Register) contains processor status information, including \textbf{processor flags} that reflect conditions resulting from CPU operations. Common flags are N (negative), Z (zero), C (carry) and V (signed overflow). Other special registers are discussed later.
+
+\section{Memory Map}
+
+The Cortex-M4 core provides memory interfaces, but physical memory is supplied by the microcontroller manufacturer. \textbf{Flash memory} is non-volatile memory primarily used to store program code, whereas \textbf{SRAM (Static Random-Access Memory)} is volatile memory used for working data during execution.
+
+A 32-bit address can identify one of $2^{32}$ byte locations:
+\[
+    2^{32}\ \text{bytes} = 4\ \text{GiB}
+\]
+This is the maximum \textbf{address space}, not the amount of physical memory installed. A \textbf{memory map} identifies which address ranges correspond to components such as Flash, SRAM and peripheral registers. Some addresses may be unused or reserved.
+
+The main regions of the Cortex-M4 address space are:
+
+\begin{center}
+    \begin{tabular}{ll}
+        \hline
+        \textbf{Address range} & \textbf{Region} \\
+        \hline
+        \texttt{0x00000000}--\texttt{0x1FFFFFFF} & Code \\
+        \texttt{0x20000000}--\texttt{0x3FFFFFFF} & SRAM \\
+        \texttt{0x40000000}--\texttt{0x5FFFFFFF} & Peripherals \\
+        \texttt{0x60000000}--\texttt{0x9FFFFFFF} & External RAM \\
+        \texttt{0xA0000000}--\texttt{0xDFFFFFFF} & External devices \\
+        \texttt{0xE0000000}--\texttt{0xFFFFFFFF} & System and private peripherals \\
+        \hline
+    \end{tabular}
+\end{center}
+
+The Cortex-M4 provides separate memory interfaces:
+\begin{itemize}
+    \item \textbf{I-Code bus}: instruction fetches from the code region.
+    \item \textbf{D-Code bus}: data accesses in the code region.
+    \item \textbf{System bus}: access to system memory and peripherals.
+\end{itemize}
+
+\subsection{Memory-Mapped Peripherals}
+
+\textbf{Memory-mapped I/O}: peripheral and GPIO registers have addresses that are assigned in the same address space as memory. The CPU accesses these registers through normal memory reads and writes, including access through C/C++ pointers. Most STM32 peripheral registers are 32 bits wide.
+
+\begin{itemize}
+    \item \textbf{GPIO}: basic digital input and output pins controlled or read by firmware.
+    \item \textbf{Simple peripherals}: support more specialised I/O, \textit{e.g. ADC, PWM and serial communications}.
+    \item \textbf{Advanced peripherals}: support more complex interfaces on applicable microcontrollers, \textit{e.g. USB, Ethernet and CAN}.
+\end{itemize}
+
+On-chip peripherals can perform tasks without continuous CPU involvement, \textit{e.g. a timer generating PWM on an output pin}.
+
+\subsection{Peripheral Register Types}
+
+\begin{center}
+    \begin{tabular}{lL{9.5cm}}
+        \hline
+        \textbf{Register} & \textbf{Function} \\
+        \hline
+        Status & Reports the current state of a peripheral, \textit{e.g. busy or conversion complete}. \\
+        Control & Configures or commands peripheral operation, \textit{e.g. start an ADC conversion}. \\
+        Data & Temporarily holds data being processed, transmitted or received, \textit{e.g. an ADC conversion result}. \\
+        \hline
+    \end{tabular}
+\end{center}
+
+The reference manual specifies register addresses, bit fields and permitted read/write operations.
+
+\section{Clocks and Clock Tree}
+
+A clock is a periodic signal used to synchronise the operation of the CPU and other microcontroller components. A \textbf{clock tree} distributes clock signals from their sources through selectors and dividers. A \textbf{prescaler} is a circuit that divides a clock frequency by a configurable factor.
+
+\textbf{SYSCLK} is the main system clock. The AHB prescaler divides it to produce \textbf{HCLK}, which clocks the CPU and AHB. Separate APB prescalers derive \textbf{PCLK1} and \textbf{PCLK2} from HCLK to clock APB1 and APB2 peripherals respectively.
+
+Three options for the SYSCLK source are:
+\begin{itemize}
+    \item \textbf{HSI (High-speed Internal)}: internal RC oscillator operating at 16\,MHz, requiring no external clock source.
+    \item \textbf{HSE (High-speed External)}: external oscillator or clock source whose frequency depends on the external hardware.
+    \item \textbf{PLL (Phase-Locked Loop)}: generates the required clock frequencies from a reference clock supplied by HSI or HSE.
+\end{itemize}
+
+Low-speed clock sources include LSI (Low-speed Internal, approximately 32\,kHz) and LSE (Low-speed External). They can be used for the RTC (Real-Time Clock), which keeps track of time, rather than as the main processor clock.
+
+Higher clock speeds generally improve performance and increase power consumption. Lower clock speeds generally reduce both performance and power consumption.
+
+\subsection{PLL Clock Frequency}
+
+A PLL uses an internal VCO (Voltage-Controlled Oscillator) to generate a clock whose frequency is locked to a multiple of a reference frequency.
+
+The main PLL of the STM32F401RE has the following configurable factors:
+\begin{itemize}
+    \item \textbf{$M$}: input frequency division factor.
+    \item \textbf{$N$}: VCO frequency multiplication factor.
+    \item \textbf{$P$}: output division factor for the system clock.
+    \item \textbf{$Q$}: output division factor for peripheral clocks, \textit{e.g. USB}.
+\end{itemize}
+
+The number, arrangement and function of the frequency division and multiplication stages are defined by the microcontroller's hardware architecture. Their numerical factors are configurable within hardware-defined limits. For example, $P$ on the STM32F401RE can only be set to 2, 4, 6 or 8.
+
+The PLL divides the input clock by $M$, multiplies it by $N$ and divides the resulting frequency by $P$ to generate the main PLL clock:
+\[
+    f_{\mathrm{PLLCLK}} = \frac{f_{\mathrm{in}}\,N}{M\,P}
+\]
+
+% Example for the Nucleo-64: $f_{\mathrm{in}}=8\,\mathrm{MHz}$, $M=8$, $N=336$ and $P=4$.
+% \[
+%     f_{\mathrm{PLLCLK}} = \frac{8\,\mathrm{MHz}\times336}{8\times4} = 84\,\mathrm{MHz}
+% \]
+
+\section{Programming STM32 Devices}
+
+\textbf{Abstraction} hides implementation details behind a simpler interface. The five methods introduced in the lecture, from low to high levels of abstraction, are:
+
+\begin{center}
+    \begin{tabular}{L{3.2cm}L{8.5cm}}
+        \hline
+        \textbf{Method} & \textbf{Description} \\
+        \hline
+        Assembly & Direct machine-level instructions, offering detailed control but difficult for large applications. \\
+        Register-level & Direct C/C++ access to peripheral registers through pointers and bitwise operations. \\
+        Low-Layer Libraries (LLL) & Provides functions that directly interface with peripheral registers. \\
+        HAL & Hardware Abstraction Layer. Provides a higher-level interface to hardware, reducing the need to know its internal implementation. \\
+        Mbed C++ & High-level C++ class libraries built on vendor libraries, simplifying peripheral access and clock configuration. \\
+        \hline
+    \end{tabular}
+\end{center}
+
+Higher levels of abstraction generally simplify programming and reduce the amount of low-level code required, but may introduce overhead, reduce direct hardware control and lead to \textbf{code bloat}, an increase in compiled program size due to additional code or library overhead. Libraries provide reusable functions, variables, constants and type aliases declared using \verb|typedef|. Header files expose their declarations to source code through \verb|#include| directives.
+
+\section{Self-Assessment Questions}
+
+\begin{enumerate}
+    \item Distinguish between the Nucleo-64 board, STM32F401RE microcontroller and Nucleo Application Shield.
+    \item What is the difference between the CPU, microprocessor, Cortex-M4 core and STM32 microcontroller? What are the roles of the ALU and FPU?
+    \item Describe the roles of AHB and APB and explain how they are connected.
+    \item Explain RISC and word length. Does a 32-bit processor necessarily use 32-bit instruction encodings?
+    \item Explain the three stages of CPU instruction execution, including the role of the instruction register, and how pipelining improves throughput. How many cycles are required for eight instructions in an ideal three-stage pipeline?
+    \item What is a register bank? Explain the roles of SP, LR, PC and processor flags.
+    \item Compare Flash and SRAM. Why does a 32-bit address space not mean that the STM32 contains 4 GiB of physical memory? Which region is used for peripheral registers?
+    \item Explain how the CPU accesses on-chip peripherals and distinguish between status, control and data registers.
+    \item Name the three possible SYSCLK sources and explain how HCLK, PCLK1 and PCLK2 are derived. Calculate the PLL clock frequency for a 16\,MHz input, $M=16$, $N=336$ and $P=4$.
+    \item List the five methods of programming an STM32 and explain the trade-off between high-level and low-level programming.
+\end{enumerate}
+
+\end{document}

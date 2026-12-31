@@ -1,0 +1,113 @@
+\documentclass[../../MCU_Notes.tex]{subfiles}
+
+\begin{document}
+
+\noteschapter{1}{Module Introduction}
+
+% Source: Week 1 Lecture 1 Notes Module Introduction.pdf, pp. 4, 8--28 (2026/27).
+
+\section{Learning Outcomes}
+
+By the end of this lecture students will be able to:
+\begin{itemize}
+    \item Describe the difference between `hardware', `software' and `firmware'
+    \item Understand that embedded systems are defined by their implementation, and not according to hardware specification
+    \item Define the concept of an embedded system's `environment'
+    \item Characterise a simple embedded system from a high level
+\end{itemize}
+
+\section{Hardware, Software and Firmware}
+
+\begin{itemize}
+    \item \textbf{Hardware}: physical components of a system, \textit{e.g. a microcontroller}.
+    \item \textbf{Software}: executable code that provides functionality on hardware, \textit{e.g. a word processor}.
+    \item \textbf{Firmware}: software that controls and interacts closely with hardware, \textit{e.g. an STM32 program}. It can be reprogrammed without replacing hardware, but is limited by the hardware's capabilities. Porting it to another platform may require source code changes and recompilation.
+\end{itemize}
+
+Typical flexibility (least to most):
+\[
+    \text{Hardware} \longrightarrow \text{Firmware} \longrightarrow \text{Software}
+\]
+
+\section{Embedded Systems}
+
+An \textbf{embedded system} is a computing system designed to perform a specific function or a limited set of functions, often as part of a larger system. In contrast, a \textbf{general-purpose computer} is designed to perform a wide variety of tasks.
+
+The distinction is defined by the application rather than processing power, memory capacity or the presence of an operating system. Typical characteristics are:
+
+\begin{center}
+    \begin{tabular}{@{}L{2.9cm}L{4.5cm}L{4.5cm}@{}}
+        \hline
+        \textbf{Characteristic} & \textbf{Embedded system} & \textbf{General-purpose computer} \\
+        \hline
+        Application & Specific & General-purpose \\
+        User interaction & Typically limited & Typically extensive \\
+        Integration & Often part of a larger system & Often self-contained \\
+        Flexibility & Generally lower & Generally higher \\
+        Timing requirements & May be time-critical & Often less restrictive \\
+        \hline
+    \end{tabular}
+\end{center}
+
+% Example: a Raspberry Pi used for general applications is a general-purpose computer. The same device controlling an irrigation system is an embedded system.
+
+\section{Typical Characteristics of Embedded Systems}
+
+\begin{itemize}
+    \item \textbf{Single-functioned}: performs a specific task or a limited set of tasks, often repeatedly.
+    \item \textbf{Tightly constrained}: limited by memory, processing power, energy consumption, cost and size. Hardware and software optimisations may be necessary.
+    \item \textbf{Real-time and Reactive}: reactive systems respond to external events or changes in their inputs. Real-time systems must respond within specified timing constraints, which does not necessarily mean operating as fast as possible.
+\end{itemize}
+
+High reliability is often required, particularly in monitoring and control applications where failures or delayed responses can have serious consequences.
+
+\section{Environment of an Embedded System}
+
+The \textbf{environment} of an embedded system comprises the hardware and software with which it interacts. A \textbf{sensor} detects or measures a physical quantity and converts it into a usable signal, whereas an \textbf{actuator} converts a control signal into a physical action. An embedded system may also interact with other integrated circuits, \textit{e.g. CPUs and other microcontrollers}.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[every node/.style={font=\small}, block/.style={draw, rounded corners, minimum width=3.2cm, minimum height=1.2cm, align=center}]
+        \node[block] (input) at (0,0) {Inputs\\\textit{e.g. sensors}};
+        \node[block] (processing) at (4.1,0) {Processing\\\textit{e.g. microcontroller}};
+        \node[block] (output) at (8.2,0) {Outputs\\\textit{e.g. actuators}};
+        \draw[->,thick] (input.east) -- (processing.west);
+        \draw[->,thick] (processing.east) -- (output.west);
+    \end{tikzpicture}
+    \caption{Input--process--output model of an embedded system.}
+\end{figure}
+
+\section{High-Level System Architecture}
+
+A robot vacuum cleaner can be described using the following functional blocks and their interactions:
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[every node/.style={font=\small}, block/.style={draw, rounded corners, minimum width=3cm, minimum height=1.2cm, align=center, inner sep=4pt}]
+        \node[block] (input) at (-4.3,0) {\textbf{Inputs}\\Collision sensors\\Optical sensors\\User buttons};
+        \node[block] (processing) at (0,0) {\textbf{Processing}\\Microcontroller};
+        \node[block] (output) at (4.3,0) {\textbf{Outputs}\\Motors\\Speaker};
+        \node[block,minimum width=4.6cm] (power) at (0,2.1) {\textbf{Power supply}\\Battery and battery management};
+        \node[block,minimum width=3.7cm] (communications) at (0,-2.1) {\textbf{Communications}\\Wi-Fi interface};
+        \draw[->,thick] (input.east) -- (processing.west);
+        \draw[->,thick] (processing.east) -- (output.west);
+        \draw[->,thick] (power.south) -- (processing.north);
+        \draw[<->,thick] (communications.north) -- (processing.south);
+    \end{tikzpicture}
+    \caption{High-level system architecture of a robot vacuum cleaner.}
+\end{figure}
+
+A high-level description identifies the principal functional blocks and their interactions without requiring detailed circuit diagrams, register configurations or source code.
+
+\section{Self-Assessment Questions}
+
+\begin{enumerate}
+    \item What is the difference between hardware, software and firmware? Why might firmware need recompiling when ported to other hardware?
+    \item Can the same Raspberry Pi be both an embedded system and a general-purpose computer? Explain your answer.
+    \item What are the three typical characteristics of an embedded system? Does real-time operation necessarily mean fast operation?
+    \item Consider an automatic temperature controller. Identify its sensors, actuators, processing unit and environment, then sketch its high-level architecture.
+\end{enumerate}
+
+
+
+\end{document}

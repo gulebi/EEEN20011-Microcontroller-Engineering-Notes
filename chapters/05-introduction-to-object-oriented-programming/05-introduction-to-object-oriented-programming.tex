@@ -1,0 +1,204 @@
+\documentclass[../../MCU_Notes.tex]{subfiles}
+
+\begin{document}
+
+\noteschapter{5}{Introduction to Object-Oriented Programming}
+
+% Source: Week 2 Lecture 5 Asynchronous Notes Introduction to Object Oriented Programming.pdf (2026/27).
+
+\section{Learning Outcomes}
+
+By the end of this lecture students will be able to:
+\begin{itemize}
+    \item Explain how object oriented programming differs from procedural programming
+    \item Describe how classes and objects are related
+    \item List the four main features of object oriented programming languages
+    \item Explain the roles of abstraction and encapsulation
+    \item State some of the benefits of object oriented programming
+\end{itemize}
+
+\section{Procedural and Object-Oriented Programming}
+
+A \textbf{programming paradigm} is an approach to organising and writing programs.
+
+\begin{itemize}
+    \item \textbf{Procedural programming}: organises a program around sequences of instructions, procedures and functions that operate on data.
+    \item \textbf{Object-oriented programming (OOP)}: organises a program around interacting objects that combine data and the functions that operate on them.
+\end{itemize}
+
+For example, a counter can be updated using a separate function in a procedural program:
+
+\begin{verbatim}
+int increment(int value) {
+    return value + 1;
+}
+
+int count = 0;
+count = increment(count);
+\end{verbatim}
+
+In an object-oriented program, a counter object can maintain its own state and provide a member function for updating it:
+
+\begin{verbatim}
+Counter counter;
+counter.increment();
+\end{verbatim}
+
+Both approaches execute instructions. The distinction lies in how the program is organised, rather than its order of execution. C++ supports both paradigms and is widely used in embedded systems due to its mature toolchains and extensive hardware vendor support.
+
+\section{Classes and Objects}
+
+\begin{itemize}
+    \item \textbf{Class}: a user-defined type that specifies the data and functionality of its objects. It serves as a template from which objects can be created.
+    \item \textbf{Object}: a specific instance of a class.
+    \item \textbf{Data member (field)}: a variable belonging to a class.
+    \item \textbf{Member function (method)}: a function belonging to a class.
+    \item \textbf{State}: the current values of an object's data members.
+\end{itemize}
+
+Multiple objects can be created from a single class with different constructor arguments. This allows the same implementation to be reused while each object maintains its own state.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[every node/.style={font=\small}, block/.style={draw, rounded corners, minimum width=3.7cm, minimum height=1.3cm, align=center, inner sep=4pt}]
+        \node[block] (class) at (0,0) {Class\\\texttt{DigitalOut}};
+        \node[block] (led1) at (-2.5,-2.4) {\texttt{led1}\\Pin: PA5\\Output: 0};
+        \node[block] (led2) at (2.5,-2.4) {\texttt{led2}\\Pin: PB4\\Output: 1};
+        \draw[->,thick] (class.south) -- (0,-1.1) -| (led1.north);
+        \draw[->,thick] (class.south) -- (0,-1.1) -| (led2.north);
+    \end{tikzpicture}
+    \caption{Two objects of the same class with independent states.}
+\end{figure}
+
+\begin{verbatim}
+DigitalOut led1(PA_5, 0);
+DigitalOut led2(PB_4, 1);
+\end{verbatim}
+
+\subsection{Classes, Objects and Memory}
+
+\textbf{Run-time} is the period during which a program is executing. As with built-in types (\texttt{int}, \texttt{float}, \texttt{char}), a class defines a type without creating a corresponding instance in memory.
+
+\begin{center}
+    \begin{tabular}{@{}L{6.1cm}L{6.1cm}@{}}
+        \hline
+        \textbf{Class} & \textbf{Object} \\
+        \hline
+        Defines a data type & Is an instance of that type \\
+        Describes possible state & Has a specific state \\
+        Defines functionality & Uses that functionality \\
+        Does not itself allocate memory for an instance & Occupies memory during its lifetime \\
+        \hline
+    \end{tabular}
+\end{center}
+
+The statement that a class does not occupy memory is a simplification. The compiled code of its member functions can still occupy program memory. Individual objects do not each require a separate copy of this code.
+
+\section{Main Features of OOP}
+
+\begin{itemize}
+    \item \textbf{Abstraction}: hides unnecessary implementation details behind a simpler interface.
+    \item \textbf{Encapsulation}: combines related data and functionality into a single entity and controls access to its contents.
+    \item \textbf{Inheritance}: allows new classes to be created from existing classes.
+    \item \textbf{Polymorphism}: allows a common interface to be used with different implementations.
+\end{itemize}
+
+Inheritance is covered in Lecture 15. Polymorphism is listed as one of the traditional features of OOP but is excluded from assessment in 2026/27.
+
+\subsection{Abstraction and Encapsulation}
+
+Abstraction simplifies the interface available to the user. For example, \texttt{lcd.cls()} clears the LCD screen without requiring knowledge of the underlying communication protocol or command sequence.
+
+Encapsulation packages the LCD data and functions into a class and restricts access to selected internal members. Public functions can provide controlled operations while lower-level commands and internal data remain inaccessible to external code.
+
+These principles complement each other. Abstraction concerns which implementation details are hidden from the user, while encapsulation concerns how data and functionality are grouped and how access to them is controlled.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[every node/.style={font=\small}, block/.style={draw, rounded corners, minimum width=6cm, minimum height=1.0cm, align=center, inner sep=4pt}]
+        \node (app) at (0,1.2) {Application code};
+        \node[block] (api) at (0,-0.05) {\textbf{Public interface}\\\texttt{cls()}, \texttt{rect()}, \texttt{printf()}};
+        \node[block] (internal) at (0,-1.8) {\textbf{Internal implementation}\\Low-level commands and internal data};
+        \draw[rounded corners] (-3.4,0.75) rectangle (3.4,-2.6);
+        \node[anchor=west] at (3.55,-0.95) {\texttt{C12832} class};
+        \draw[->,thick] (app.south) -- (api.north);
+        \draw[->,thick] (api.south) -- (internal.north);
+    \end{tikzpicture}
+    \caption{A simplified public interface encapsulates the internal implementation of the LCD class.}
+\end{figure}
+
+\section{Protection Levels in C++}
+
+\textbf{Access specifiers} (protection levels) control which members of a class can be accessed from particular parts of a program.
+
+\begin{center}
+    \begin{tabular}{@{}L{2.6cm}L{3.0cm}L{3.0cm}L{3.0cm}@{}}
+        \hline
+        \textbf{Specifier} & \textbf{Within class} & \textbf{Derived class} & \textbf{External code} \\
+        \hline
+        \texttt{public} & Yes & Yes & Yes \\
+        \texttt{private} & Yes & No & No \\
+        \texttt{protected} & Yes & Yes & No \\
+        \hline
+    \end{tabular}
+\end{center}
+
+The following example restricts direct access to the counter's internal value:
+
+\begin{verbatim}
+class Counter {
+private:
+    int count = 0;
+
+public:
+    void increment() {
+        count++;
+    }
+
+    int read() {
+        return count;
+    }
+};
+\end{verbatim}
+
+Public member functions can be called from outside the class using the following syntax:
+
+\begin{verbatim}
+objectName.functionName(arguments);
+\end{verbatim}
+
+\begin{verbatim}
+Counter counter;
+
+counter.increment();     // Valid
+int x = counter.read();  // Valid
+counter.count = 10;      // Compilation error
+\end{verbatim}
+
+Private and protected members can be used by functions inside the class without being exposed through the public API. For example, the LCD class provides public drawing functions while its low-level \texttt{wr\_cmd()} function is protected.
+
+Restricting access prevents unintended changes to internal state, hides implementation details and helps locate errors by limiting the code that can modify particular data. Inheritance and access to protected members are discussed further in Lecture 15.
+
+\section{Benefits of Object-Oriented Programming}
+
+\begin{itemize}
+    \item \textbf{Modularity}: divides complex programs into smaller functional components, improving software planning and allowing development tasks to be distributed across a team.
+    \item \textbf{Encapsulation and debugging}: limits unintended interactions between components and narrows the possible sources of errors.
+    \item \textbf{Abstraction}: allows complex classes to be developed by specialists and used without detailed knowledge of their implementation.
+    \item \textbf{Code reusability}: allows existing, tested classes to be reused, reducing code duplication and development time.
+\end{itemize}
+
+\section{Self-Assessment Questions}
+
+\begin{enumerate}
+    \item Explain the difference between procedural and object-oriented programming.
+    \item Define a class, an object and the state of an object.
+    \item Explain the difference between a class and an object in terms of memory allocation.
+    \item List the four main features of object-oriented programming.
+    \item Explain the difference between abstraction and encapsulation using an example.
+    \item Explain the difference between public, private and protected members.
+    \item Why might a developer declare a data member or member function as private?
+    \item State and explain four benefits of object-oriented programming.
+\end{enumerate}
+
+\end{document}

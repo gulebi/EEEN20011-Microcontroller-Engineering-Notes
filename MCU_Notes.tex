@@ -1,0 +1,41 @@
+\documentclass{report}
+\usepackage{mcu_notes_styles}
+\usepackage{subfiles}
+
+\title{Microcontroller Engineering Notes}
+\author{Gleb Ivanov}
+\date{\today}
+
+\newcommand{\noteschapter}[2]{%
+    \setcounter{chapter}{\numexpr#1-1\relax}%
+    \chapter{#2}%
+}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+% Enable each chapter when study notes have been written.
+\subfile{chapters/01-module-introduction/01-module-introduction}
+\subfile{chapters/02-stm32f401re-microcontroller/02-stm32f401re-microcontroller}
+\subfile{chapters/03-digital-io-on-the-stm32/03-digital-io-on-the-stm32}
+\subfile{chapters/04-abstraction-and-mbed/04-abstraction-and-mbed}
+\subfile{chapters/05-introduction-to-object-oriented-programming/05-introduction-to-object-oriented-programming}
+% \subfile{chapters/06-class-architecture/06-class-architecture}
+% \subfile{chapters/07-classes-and-objects/07-classes-and-objects}
+% \subfile{chapters/08-analogue-to-digital-conversion/08-analogue-to-digital-conversion}
+% \subfile{chapters/09-adc-on-the-stm32/09-adc-on-the-stm32}
+% \subfile{chapters/10-introduction-to-interrupts/10-introduction-to-interrupts}
+% \subfile{chapters/11-exceptions-and-interrupt-handling/11-exceptions-and-interrupt-handling}
+% \subfile{chapters/12-interrupts-on-the-stm32/12-interrupts-on-the-stm32}
+% \subfile{chapters/13-timers/13-timers}
+% \subfile{chapters/14-timers-on-the-stm32/14-timers-on-the-stm32}
+% \subfile{chapters/15-inheritance/15-inheritance}
+% \subfile{chapters/16-memory-allocation-in-cpp/16-memory-allocation-in-cpp}
+% \subfile{chapters/17-serial-communications/17-serial-communications}
+% \subfile{chapters/18-usarts-of-the-stm32/18-usarts-of-the-stm32}
+% \subfile{chapters/19-advanced-communications-in-embedded-systems/19-advanced-communications-in-embedded-systems}
+% \subfile{chapters/20-buffering-and-concurrency/20-buffering-and-concurrency}
+% \subfile{chapters/21-revision-and-tutorial/21-revision-and-tutorial}
+
+\end{document}

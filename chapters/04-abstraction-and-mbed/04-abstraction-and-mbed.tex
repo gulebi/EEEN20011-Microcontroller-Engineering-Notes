@@ -1,0 +1,247 @@
+\documentclass[../../MCU_Notes.tex]{subfiles}
+
+\begin{document}
+
+\noteschapter{4}{Abstraction and Mbed}
+
+% Source: Week 2 Lecture 4 Notes Abstraction and Mbed.pdf (2026/27).
+
+\section{Learning Outcomes}
+
+By the end of this lecture students will be able to:
+\begin{itemize}
+    \item Describe the concept of abstraction
+    \item Identify the benefits of abstraction when it comes to software development
+    \item List the benefits and drawbacks of high-level software development
+    \item Interpret the contents of API documentation
+    \item Explain the basic structure of creating an object from a library API
+\end{itemize}
+
+\section{Abstraction}
+
+\textbf{Abstraction} is the process of hiding unnecessary implementation details behind a simpler interface that exposes the required functionality. It allows complex problems to be divided into manageable tasks.
+
+For example, configuring a digital output at register level requires setting the peripheral clock, pin mode, output type, speed and pull resistors as appropriate. Updating an individual output may also require bit masking. Mbed abstracts these operations:
+
+\begin{verbatim}
+DigitalOut led(PA_5);
+led = 1;
+\end{verbatim}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[every node/.style={font=\small}, block/.style={draw, rounded corners, minimum width=2.7cm, minimum height=1.2cm, align=center, inner sep=3pt}]
+        \node[block] (app) at (0,0) {Application\\\texttt{led = 1}};
+        \node[block] (api) at (3.3,0) {Mbed API\\\texttt{DigitalOut}};
+        \node[block] (low) at (6.6,0) {Low-level code\\\textit{Register access}};
+        \node[block] (hw) at (9.9,0) {Hardware\\\textit{GPIO pin}};
+        \draw[->,thick] (app.east) -- (api.west);
+        \draw[->,thick] (api.east) -- (low.west);
+        \draw[->,thick] (low.east) -- (hw.west);
+    \end{tikzpicture}
+    \caption{Layers of abstraction when controlling a GPIO pin.}
+\end{figure}
+
+\section{Low-Level and High-Level Development}
+
+\textbf{Low-level programming} involves working directly with hardware resources, \textit{e.g. assembly or register-level C}. \textbf{High-level programming} uses abstractions to hide hardware implementation details.
+
+\begin{center}
+    \begin{tabular}{@{}L{3.1cm}L{4.4cm}L{4.4cm}@{}}
+        \hline
+        \textbf{Characteristic} & \textbf{Low-level} & \textbf{High-level} \\
+        \hline
+        Hardware control & Greater & Limited by the abstraction \\
+        Execution efficiency & Potentially higher & Possible library overhead \\
+        Code size & Potentially smaller & Potentially larger \\
+        Development time & Generally longer & Generally shorter \\
+        Code complexity & Higher & Lower \\
+        Code reusability & Often application-specific & Generally easier to reuse \\
+        Debugging & More low-level details to check & Libraries can be tested separately \\
+        Learning curve & Steeper & Easier for beginners \\
+        \hline
+    \end{tabular}
+\end{center}
+
+\textbf{Code bloat} is the unnecessary increase in program size caused by additional code. The lecture illustrates this with a 24\,KB Mbed program compared with a 4\,KB low-level implementation. Additional library layers may also introduce execution overhead.
+
+Low-level development is preferable when strict performance, memory or hardware control requirements cannot be met by the available abstractions. Otherwise, high-level development can considerably reduce development time. Both approaches require proper planning.
+
+\section{Libraries, APIs and Mbed}
+
+\begin{itemize}
+    \item \textbf{Library}: a collection of pre-written code providing particular functionality, \textit{e.g. digital I/O or communication protocols}. Libraries may be written by the developer or provided by a third party.
+    \item \textbf{API (Application Programming Interface)}: the interface through which software accesses the functionality of another software component.
+    \item \textbf{Mbed}: a software framework for embedded system development that provides high-level APIs for interacting with microcontroller peripherals.
+\end{itemize}
+
+A library contains the implementation, whereas its API defines how that functionality is accessed. Including the appropriate header, such as \verb|#include "mbed.h"|, makes the relevant declarations available to the program.
+
+The course uses Mbed libraries within VS Code and PlatformIO. Third-party libraries can provide additional functionality, such as control of the LCD on the Application Shield.
+
+\section{Classes and Objects}
+
+\begin{itemize}
+    \item \textbf{Class}: a definition of the data and functionality provided by objects of a particular type.
+    \item \textbf{Object}: an instance of a class.
+    \item \textbf{Constructor}: a special member function called when an object is created to initialise it.
+    \item \textbf{Argument}: a value or expression passed to a function or constructor.
+    \item \textbf{Member function}: a function belonging to a class.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[every node/.style={font=\small}]
+        \node[font=\ttfamily\large,text=blue!70!black] (type) at (0,0) {DigitalOut};
+        \node[font=\ttfamily\large,text=green!50!black,anchor=west,inner sep=0pt] (name) at (1.4,0) {led};
+        \node[font=\ttfamily\large,anchor=west,inner sep=0pt] at (2.15,0) {(};
+        \node[font=\ttfamily\large,text=orange!80!black,anchor=west,inner sep=0pt] (arg) at (2.4,0) {PA\_5};
+        \node[font=\ttfamily\large,anchor=west,inner sep=0pt] at (3.4,0) {);};
+        \node[anchor=north] (type-label) at (0,-0.75) {Class type};
+        \node[anchor=north] (name-label) at (1.5,-1.35) {Object name};
+        \node[anchor=north] (arg-label) at (3.7,-0.75) {Constructor argument};
+        \draw[->,blue!70!black] (type-label.north) -- (type.south);
+        \draw[->,green!50!black] (name-label.north) -- (name.south);
+        \draw[->,orange!80!black] (arg-label.north) -- (arg.south);
+    \end{tikzpicture}
+    \caption{Creating an object of the DigitalOut class.}
+\end{figure}
+
+Different objects of the same class provide the same interface but may control different pins:
+
+\begin{verbatim}
+DigitalOut led1(PA_5);
+DigitalOut led2(PB_4);
+
+led1.write(1);
+led2.write(0);
+\end{verbatim}
+
+\section{Interpreting API Documentation}
+
+API documentation describes the available constructors and member functions, their parameters, return types and behaviour.
+
+\subsection{The DigitalOut Class}
+
+\begin{center}
+    \begin{tabular}{@{}L{6.5cm}L{6cm}@{}}
+        \hline
+        \textbf{API member} & \textbf{Function} \\
+        \hline
+        \texttt{DigitalOut(PinName pin)} & Creates an object for the specified pin. \\
+        \texttt{DigitalOut(PinName pin, int value)} & Creates an object with the specified initial output value. \\
+        \texttt{void write(int value)} & Sets the output to logic 0 or 1. \\
+        \texttt{int read()} & Returns the output setting as 0 or 1. \\
+        \texttt{int is\_connected()} & Checks whether the object is associated with a pin. \\
+        \texttt{operator=(int value)} & Shorthand for \texttt{write()}. \\
+        \texttt{operator=(DigitalOut \&rhs)} & Copies the output setting from another DigitalOut object. \\
+        \texttt{operator int()} & Shorthand for reading the output setting as an integer. \\
+        \hline
+    \end{tabular}
+\end{center}
+
+% The description of is_connected() on slide 11 incorrectly repeats read(). See the DigitalOut example in the Mbed OS 6 API documentation.
+\texttt{is\_connected()} does not detect whether an external device is physically connected to the pin.
+
+\subsection{Function Signatures and Operator Overloading}
+
+In \texttt{void write(int value)}, \texttt{void} is the return type, \texttt{write} is the function name and \texttt{int value} is its parameter. In contrast, \texttt{int read()} takes no arguments and returns an integer.
+
+\textbf{Operator overloading} allows existing C++ operators to have class-specific behaviour. In the DigitalOut class, the assignment operator (\texttt{=}) is overloaded to call \texttt{write()}. Different overloads can accept different parameter types, and the compiler selects the appropriate overload based on the supplied argument. This is an example of \textbf{function overloading}:
+
+\begin{verbatim}
+led1 = 1;      // led1.write(1);
+led1 = led2;   // led1.write(led2.read());
+\end{verbatim}
+
+The conversion operator \texttt{operator int()} allows the output setting to be read as an integer:
+
+\begin{verbatim}
+int value = led1;   // Equivalent to led1.read()
+\end{verbatim}
+
+\section{Wrapper Classes}
+
+A \textbf{wrapper class} encapsulates lower-level functionality and provides a simpler interface for using it, typically with fewer interface points. The implementation can then be reused in different applications.
+
+The \texttt{C12832} library wraps the communication, initialisation, configuration and control of the LCD on the Application Shield.
+
+\begin{verbatim}
+#include "mbed.h"
+#include "C12832.h"
+
+C12832 lcd(D11, D13, D12, D7, D10);
+
+int main() {
+    lcd.cls();
+    lcd.locate(10, 5);
+    lcd.printf("Hello!");
+
+    while (1) {
+    }
+}
+\end{verbatim}
+
+\texttt{cls()} clears the screen, \texttt{locate(x, y)} sets the text position and \texttt{printf()} displays formatted text. Other functions, such as \texttt{rect()}, allow basic shapes to be drawn.
+
+\subsection{Constructor Arguments}
+
+The C12832 API documentation specifies the order and purpose of the required pin arguments:
+
+\begin{verbatim}
+C12832(mosi, sck, reset, a0, ncs)
+\end{verbatim}
+
+\begin{center}
+    \begin{tabular}{@{}lll@{}}
+        \hline
+        \textbf{Parameter} & \textbf{Function} & \textbf{Application Shield pin} \\
+        \hline
+        \texttt{mosi} & Serial data & D11 \\
+        \texttt{sck} & Serial clock & D13 \\
+        \texttt{reset} & Display reset & D12 \\
+        \texttt{a0} & Command/data selection & D7 \\
+        \texttt{ncs} & Active-low chip select & D10 \\
+        \hline
+    \end{tabular}
+\end{center}
+
+The argument order is obtained from the API documentation, while the actual pin connections are obtained from the product datasheet, board pinout or schematic. The specific pin numbers do not need to be memorised.
+
+\section{Nucleo Board Pinout}
+
+A physical pin can have multiple names and alternate functions. For example, PB4 on the Nucleo board is also labelled D5 and supports peripheral functions including PWM, I2C and SPI.
+
+\begin{center}
+    \begin{tabular}{@{}ll@{}}
+        \hline
+        \textbf{Designation} & \textbf{Meaning} \\
+        \hline
+        \texttt{PB\_4} & Port B, pin 4 \\
+        \texttt{D5} & Arduino-compatible pin name \\
+        PWM3/1 & Timer 3, channel 1 PWM function \\
+        I2C3 SDA & I2C data function \\
+        MISO & SPI data function \\
+        \hline
+    \end{tabular}
+\end{center}
+
+Both \texttt{DigitalOut led(PB\_4)} and \texttt{DigitalOut led(D5)} select the same physical pin. Peripheral function labels such as PWM3/1, I2C3 SDA and MISO are not valid GPIO pin identifiers in this example.
+
+\section{Self-Assessment Questions}
+
+\begin{enumerate}
+    \item Define abstraction and explain its purpose in embedded software development.
+    \item Explain how abstraction allows a GPIO pin to be controlled using the DigitalOut class.
+    \item State three advantages and three disadvantages of high-level software development.
+    \item Under what circumstances would low-level programming be preferable?
+    \item Explain the difference between a library and an API. What is Mbed?
+    \item Define a class, an object and a constructor. Explain each component of the following declaration:\\
+    \texttt{DigitalOut led(PA\_5, 1)}.
+    \item Given the API declarations \texttt{void write(int value)} and \texttt{int read()}, explain each function and write a short example using both.
+    \item What is a wrapper class? Explain how the C12832 class demonstrates this concept.
+    \item How would you determine the correct arguments to pass to the constructor of an unfamiliar LCD class?
+    \item Why can \texttt{PB\_4} and \texttt{D5} refer to the same physical pin?
+\end{enumerate}
+
+\end{document}
