@@ -24,7 +24,7 @@ Personal exam revision notes for EEEN20011 Microcontroller Engineering, Universi
 5. Cover current course content, including advanced embedded communications; do not prioritise obsolete material in old papers. Refer to Damage Control/Microcontroller Exam Scope.md for the current scope.
 6. Keep English notes in UK English, with precise terminology. Match the existing Signals and Systems formatting, including numbered chapters, sections and subsections, concise prose, equations using LaTeX, and minimal manual spacing. Use diagrams where they actually improve understanding.
 7. Use the same style for all chapters. Do not claim mastery or completion without evidence. Prefer the student's LaTeX Workshop automatic build for normal edits. If manual compilation is needed, follow the current `.vscode/settings.json` recipe exactly as described below.
-8. Do not start publishing or infrastructure work during exam preparation. No GitHub remote is configured in this scaffold.
+8. Avoid unnecessary infrastructure work during exam preparation. The GitHub remote is configured and updates to `main` trigger automatic PDF publication. Do not commit or push without the student's explicit request.
 9. Avoid semicolons in explanatory prose. Use separate short sentences or simple conjunctions instead. Preserve semicolons required by LaTeX, TikZ, C++ or other code syntax.
 10. Italicise example phrases introduced by `e.g.` using `\textit{e.g. example}`, including examples within diagrams.
 

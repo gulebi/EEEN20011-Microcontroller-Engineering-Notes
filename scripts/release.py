@@ -114,7 +114,8 @@ def publish():
 
     notes = DIST / "release-notes.md"
     notes.write_text(
-        "Complete Microcontroller Engineering notes, compiled from the sources below.\n\n"
+        "Personal Microcontroller Engineering revision notes for the currently enabled lectures. "
+        "The notes are a work in progress.\n\n"
         f"- Source commit: {commit}\n"
         f"- Source date: {manifest['source_date']}\n"
         f"- PDF: `{PDF_NAME}`\n"
