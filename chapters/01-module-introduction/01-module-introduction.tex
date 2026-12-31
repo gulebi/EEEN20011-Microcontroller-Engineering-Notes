@@ -31,25 +31,11 @@ Typical flexibility (least to most):
 
 \section{Embedded Systems}
 
-An \textbf{embedded system} is a computing system designed to perform a specific function or a limited set of functions, often as part of a larger system. In contrast, a \textbf{general-purpose computer} is designed to perform a wide variety of tasks.
+An \textbf{embedded system} is a computing system designed to perform a specific function or a limited set of functions, often as part of a larger system.
 
-The distinction is defined by the application rather than processing power, memory capacity or the presence of an operating system. Typical characteristics are:
+It is defined by its application, not by processing power, memory capacity or the presence of an operating system. Embedded systems typically have limited user interaction and are integrated into wider systems.
 
-\begin{center}
-    \begin{tabular}{@{}L{2.9cm}L{4.5cm}L{4.5cm}@{}}
-        \hline
-        \textbf{Characteristic} & \textbf{Embedded system} & \textbf{General-purpose computer} \\
-        \hline
-        Application & Specific & General-purpose \\
-        User interaction & Typically limited & Typically extensive \\
-        Integration & Often part of a larger system & Often self-contained \\
-        Flexibility & Generally lower & Generally higher \\
-        Timing requirements & May be time-critical & Often less restrictive \\
-        \hline
-    \end{tabular}
-\end{center}
-
-% Example: a Raspberry Pi used for general applications is a general-purpose computer. The same device controlling an irrigation system is an embedded system.
+For example, a Raspberry Pi used for general applications is a general-purpose computer. The same device controlling an irrigation system is an embedded system.
 
 \section{Typical Characteristics of Embedded Systems}
 
@@ -63,7 +49,8 @@ High reliability is often required, particularly in monitoring and control appli
 
 \section{Environment of an Embedded System}
 
-The \textbf{environment} of an embedded system comprises the hardware and software with which it interacts. A \textbf{sensor} detects or measures a physical quantity and converts it into a usable signal, whereas an \textbf{actuator} converts a control signal into a physical action. An embedded system may also interact with other integrated circuits, \textit{e.g. CPUs and other microcontrollers}.
+The \textbf{environment} of an embedded system comprises the hardware and software with which it interacts.
+% A \textbf{sensor} detects or measures a physical quantity and converts it into a usable signal, whereas an \textbf{actuator} converts a control signal into a physical action. An embedded system may also interact with other integrated circuits, \textit{e.g. CPUs and other microcontrollers}.
 
 \begin{figure}[H]
     \centering
@@ -79,7 +66,7 @@ The \textbf{environment} of an embedded system comprises the hardware and softwa
 
 \section{High-Level System Architecture}
 
-A robot vacuum cleaner can be described using the following functional blocks and their interactions:
+We will use the robot vacuum cleaner as an example to illustrate the high-level system architecture. It can be described using the following functional blocks and their interactions:
 
 \begin{figure}[H]
     \centering
@@ -105,7 +92,7 @@ A high-level description identifies the principal functional blocks and their in
     \item What is the difference between hardware, software and firmware? Why might firmware need recompiling when ported to other hardware?
     \item Can the same Raspberry Pi be both an embedded system and a general-purpose computer? Explain your answer.
     \item What are the three typical characteristics of an embedded system? Does real-time operation necessarily mean fast operation?
-    \item Consider an automatic temperature controller. Identify its sensors, actuators, processing unit and environment, then sketch its high-level architecture.
+    \item Consider an automatic temperature controller. Identify its sensors, processing unit and outputs, then sketch its high-level architecture.
 \end{enumerate}
 
 
