@@ -4,6 +4,336 @@
 
 \noteschapter{8}{Analogue-to-Digital Conversion}
 
-% Pending: add concise personal notes after studying the lecture.
+% Sources: Week 4 Lecture 8 Notes Analogue to Digital Conversion.pdf, pp. 3--27,
+% and Week 4 Lecture 8 Video Transcript.txt (2026/27).
+
+\section{Learning Outcomes}
+
+By the end of this lecture students will be able to:
+\begin{itemize}
+    \item Describe the concepts of dynamic range, quantisation and sampling frequency, and the role they have in analog to digital conversion
+    \item Describe the concept of aliasing, and how it can be mitigated
+    \item Recognise the schematics that form the sample-hold and digital ramp stages of an ADC
+    \item Explain how successive approximation works
+\end{itemize}
+
+\section{Analogue-to-Digital Conversion}
+
+\textbf{Digitisation} is the conversion of an analogue signal, continuous in time and amplitude, into a digital representation, discrete in time and amplitude. It is performed by an \textbf{Analogue-to-Digital Converter (ADC)}.
+
+\begin{itemize}
+    \item \textbf{Sampling}: measuring the signal at discrete instants in time.
+    \item \textbf{Quantisation}: mapping the measured amplitude to one of a finite number of digital values.
+\end{itemize}
+
+The ADC must be matched to the signal being measured, considering its dynamic range, resolution and sampling frequency. An on-chip ADC is limited by its hardware capabilities.
+
+\section{Dynamic Range}
+
+\textbf{Dynamic range}: the range of input voltages that an ADC can measure without saturation, \textit{e.g. 0--5 V}. The width of this range is
+\[
+    V_R = V_{\max} - V_{\min}.
+\]
+
+\begin{itemize}
+    \item \textbf{Linear region}: the input is within the ADC's dynamic range and the digital output follows changes in input voltage (subject to quantisation).
+    \item \textbf{Saturation region}: the input exceeds either limit of the dynamic range and the output remains at its minimum or maximum code. This causes \textbf{clipping} and loss of information.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}
+        \begin{axis}[width=10.8cm,height=4.8cm,axis lines=middle,xmin=0,xmax=6.65,ymin=-3.45,ymax=3.45,
+                xlabel={$t$},ylabel={$V$ (V)},xtick=\empty,ytick={-3,-1,1,3},
+                tick label style={font=\small},label style={font=\small},clip=false,
+                legend style={font=\small,at={(0.5,-0.10)},anchor=north,legend columns=2,draw=none}]
+            \addplot[gray,dashed,thick,domain=0:2*pi,samples=121] {3*sin(deg(x))};
+            \addlegendentry{Original signal}
+            \addplot[blue!75!black,thick,domain=0:2*pi,samples=241] {max(-1,min(1,3*sin(deg(x))))};
+            \addlegendentry{Clipped signal}
+            \addplot[red!70!black,densely dotted,forget plot] coordinates {(0,1) (6.283,1)};
+            \addplot[red!70!black,densely dotted,forget plot] coordinates {(0,-1) (6.283,-1)};
+        \end{axis}
+    \end{tikzpicture}
+    \caption{Saturation of a $\pm 3$ V signal measured by an ADC with a $\pm 1$ V range.}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Unipolar signal}: has only one voltage polarity, \textit{e.g. 0--3 V}.
+    \item \textbf{Bipolar signal}: can have both positive and negative voltages, \textit{e.g. $\pm 1$ V}.
+    \item \textbf{DC offset} (level shifting): adds a constant voltage to shift a signal into the ADC's input range. A $\pm 1$ V signal with a 1.5 V offset spans 0.5--2.5 V.
+\end{itemize}
+
+An offset is not sufficient if the signal's voltage span exceeds that of the ADC. Amplification or attenuation may also be required. The signal should use most of the available dynamic range while leaving some margin to the saturation limits.
+
+\section{Quantisation}
+
+Quantisation is a \textbf{lossy process} because a continuous range of amplitudes is mapped to a finite number of values. The digital signal is therefore an approximation of the original.
+
+\subsection{ADC Resolution}
+
+\textbf{Resolution}: the number of bits used to represent the ADC output. An $N$-bit ADC has $2^N$ quantisation levels, with digital codes from 0 to $2^N-1$.
+
+\textbf{Quantisation interval} (or LSB voltage): the input voltage interval corresponding to one digital code.
+\[
+    \Delta V = \frac{V_R}{2^N} = \frac{V_{\max}-V_{\min}}{2^N}.
+\]
+
+For a fixed input voltage range, each additional bit doubles the number of quantisation levels and halves the quantisation interval.
+
+\begin{center}
+    \begin{tabular}{lrr}
+        \hline
+        \textbf{Resolution} & \textbf{Levels} & \textbf{$\Delta V$ for $V_R=4$ V} \\
+        \hline
+        3-bit  & 8     & 500 mV \\
+        8-bit  & 256   & 15.625 mV \\
+        10-bit & 1024  & 3.90625 mV \\
+        12-bit & 4096  & $976.5625\ \mu\text{V}$ \\
+        \hline
+    \end{tabular}
+\end{center}
+
+\subsection{Quantisation Error}
+
+\textbf{Quantisation error} is the difference between the actual input voltage and its quantised equivalent:
+\[
+    e_q = V_{\mathrm{in}}-V_q.
+\]
+
+In the quantisation model used in this lecture, the input is mapped to the lower boundary of its interval rather than rounded to the nearest voltage. For an input within the quantisation intervals (excluding saturation), the error satisfies $0\leq e_q<\Delta V$. The worst-case error bound used in the course is one quantisation interval:
+\[
+    e_{q,\max}=\Delta V=\frac{V_R}{2^N}.
+\]
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}
+        \begin{axis}[width=9.4cm,height=6.4cm,axis lines=left,xmin=0,xmax=4.1,ymin=0,ymax=4.1,
+                xlabel={$V_{\mathrm{in}}$ (V)},ylabel={$V_q$ (V)},xtick={0,0.5,...,4},ytick={0,0.5,...,4},
+                tick label style={font=\small},label style={font=\small},grid=major,grid style={gray!20}]
+            \addplot[gray,dashed,domain=0:4] {x};
+            \addplot[blue!75!black,thick,const plot] coordinates {(0,0) (0.5,0.5) (1,1) (1.5,1.5) (2,2) (2.5,2.5) (3,3) (3.5,3.5) (4,3.5)};
+            \addplot[only marks,mark=*,blue!75!black] coordinates {(0,0) (0.5,0.5) (1,1) (1.5,1.5) (2,2) (2.5,2.5) (3,3) (3.5,3.5)};
+            \draw[<->,red!75!black,thick] (axis cs:2.4,2) -- (axis cs:2.4,2.4);
+            \node[anchor=west,red!75!black,font=\small] at (axis cs:2.43,2.16) {$e_q$};
+        \end{axis}
+    \end{tikzpicture}
+    \caption{Quantisation characteristic of a 3-bit ADC with a 0--4 V range.}
+\end{figure}
+
+\subsection{Dynamic Range and Quantisation}
+
+For a given number of bits, a narrower input voltage range provides a smaller quantisation interval. Consider two 12-bit ADCs:
+\begin{center}
+    \begin{tabular}{lrr}
+        \hline
+        \textbf{Characteristic} & \textbf{ADC A} & \textbf{ADC B} \\
+        \hline
+        Input range & $\pm15$ V & $\pm5$ V \\
+        Voltage span & 30 V & 10 V \\
+        Quantisation interval & 7.32 mV & 2.44 mV \\
+        \hline
+    \end{tabular}
+\end{center}
+
+ADC B provides three times finer quantisation if the signal fits within its range. A higher bit count does not necessarily mean a smaller quantisation error bound when the input ranges differ.
+
+\section{Sampling Frequency}
+
+\textbf{Sampling frequency} (sample rate), $f_s$, is the number of measurements taken per second. The \textbf{sampling period}, $T_s$, is the time between successive uniformly spaced samples.
+\[
+    T_s=\frac{1}{f_s}.
+\]
+
+Higher sampling frequencies provide a more detailed representation of time-varying signals but increase the amount of data to process and store.
+
+\subsection{Sampling Theory}
+
+The sampling frequency must be at least twice the highest frequency component of the signal:
+\[
+    f_s\geq 2f_{\max}.
+\]
+
+\begin{itemize}
+    \item \textbf{Nyquist rate}: $2f_{\max}$, the theoretical minimum sampling rate for the signal.
+    \item \textbf{Nyquist frequency}: $f_s/2$, the upper frequency limit associated with the chosen sampling rate.
+\end{itemize}
+
+The Nyquist rate is a minimum, not a target. In practice, $f_s$ should exceed $2f_{\max}$ (sampling exactly at the boundary can lose information). For high-quality representations, $f_s\geq 10f_{\max}$ is not uncommon.
+
+% \subsection{Worked Example}
+% A signal with a maximum frequency of 200 Hz is sampled at 1 kHz.
+% \begin{align*}
+%     \text{Sampling period:}\quad T_s &= \frac{1}{1000} = 1\text{ ms} \\
+%     \text{Nyquist rate:}\quad 2f_{\max} &= 2\times200 = 400\text{ Hz} \\
+%     \text{Nyquist frequency:}\quad \frac{f_s}{2} &= \frac{1000}{2} = 500\text{ Hz}
+% \end{align*}
+% The sampling frequency exceeds the Nyquist rate, so the Nyquist criterion is satisfied.
+
+\subsection{Aliasing}
+
+\textbf{Aliasing} occurs when frequency components above $f_s/2$ are represented as lower-frequency components in the sampled signal. The measured signal then has a different frequency spectrum from the original signal.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[trim axis left,trim axis right]
+        \begin{axis}[width=11.4cm,height=5.0cm,axis lines=left,xmin=0,xmax=1.02,ymin=-1.2,ymax=1.2,
+                xlabel={Time (s)},ylabel={Amplitude},xtick={0,0.2,...,1},ytick={-1,0,1},
+                tick label style={font=\small},label style={font=\small},
+                legend style={font=\small,at={(0.5,-0.36)},anchor=north,legend columns=3,draw=none}]
+            \addplot[blue!75!black,domain=0:1,samples=241] {cos(deg(2*pi*8*x))};
+            \addlegendentry{Original: 8 Hz}
+            \addplot[red!75!black,thick,dashed,domain=0:1,samples=121] {cos(deg(2*pi*2*x))};
+            \addlegendentry{Alias: 2 Hz}
+            \addplot[only marks,mark=*,black,domain=0:1,samples=11] {cos(deg(2*pi*8*x))};
+            \addlegendentry{Samples: 10 Hz}
+        \end{axis}
+    \end{tikzpicture}
+    \caption{An 8 Hz signal sampled at 10 Hz appears identical to a 2 Hz signal at the sampling instants.}
+\end{figure}
+
+\subsection{Anti-Aliasing Filter}
+
+An \textbf{anti-aliasing filter} is an analogue low-pass filter placed before the ADC to attenuate frequency components above $f_s/2$. Even when the expected signal satisfies the Nyquist criterion, unexpected high-frequency noise can introduce aliases. Filtering must take place before sampling, as aliases cannot generally be distinguished from genuine low-frequency components afterwards.
+
+\begin{figure}[H]
+    \centering
+    \begin{circuitikz}[european resistors,every node/.style={font=\small}]
+        \draw (0,0) node[ocirc] {} node[left] {$V_{\mathrm{in}}$}
+            to[R,l=$R$] (3,0) -- (4.1,0) node[ocirc] {} node[right] {To ADC};
+        \draw (3,0) node[circ] {} to[C,l=$C$] (3,-1.8) node[ground] {};
+    \end{circuitikz}
+    \caption{Simple RC low-pass filter used before an ADC.}
+\end{figure}
+
+\section{Sample-and-Hold Circuit}
+
+The first stage of an ADC performs sampling. A \textbf{sample-and-hold circuit} captures the input voltage and holds it approximately constant during conversion.
+
+\begin{figure}[H]
+    \centering
+    \begin{circuitikz}[every node/.style={font=\small}]
+        \node[op amp] (buf) at (6,0.6) {};
+        \coordinate (inputX) at (0,0);
+        \coordinate (sampleX) at (3,0);
+        \draw (inputX |- buf.+) node[ocirc] {} node[left] {$V_{\mathrm{in}}$}
+            to[nos,l=Switch] (sampleX |- buf.+) coordinate (sample) -- (buf.+);
+        \draw (sample) node[circ] {} to[C,l=$C$] ++(0,-2) node[ground] {};
+        \node[above] at (sample) {$V_C$};
+        \draw (buf.out) -- (8.25,0.6) node[ocirc] {} node[right] {$V_{\mathrm{SH}}$};
+        \draw (7.55,0.6) node[circ] {} |- (4.55,1.8) |- (buf.-);
+        \node[above] at (6,1.8) {Voltage buffer};
+    \end{circuitikz}
+    \caption{Sample-and-hold circuit with a voltage follower.}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Sample}: the switch closes and the capacitor charges or discharges until $V_C\approx V_{\mathrm{in}}$.
+    \item \textbf{Hold}: the switch opens, isolating the capacitor from the input. The voltage remains approximately constant until the next sample.
+\end{itemize}
+
+The operational amplifier is configured as a voltage buffer with unity gain and high input impedance. It provides $V_{\mathrm{SH}}\approx V_C$ without significantly discharging the capacitor.
+
+\textbf{Acquisition time} is the time required for the capacitor voltage to settle to the input voltage within the required accuracy. It limits the achievable sampling rate. The held voltage is still analogue and must be quantised in the next stage.
+
+\section{ADC Architectures}
+
+Different ADC architectures implement quantisation in different ways. We will consider two methods: digital ramp and successive approximation. Both use a DAC and a comparator to determine a digital representation of the held input voltage.
+
+\subsection{Digital Ramp ADC}
+
+A \textbf{digital ramp ADC} performs quantisation by increasing the value of a digital counter until the voltage generated by a DAC (Digital-to-Analogue Converter) reaches or exceeds the held input voltage.
+
+\begin{figure}[H]
+    \centering
+    \begin{circuitikz}[every node/.style={font=\small},block/.style={draw,minimum height=0.9cm,minimum width=2.0cm,align=center}]
+        \node[op amp,noinv input up] (cmp) at (3.0,2.4) {};
+        \node[block] (counter) at (7.9,2.4) {4-bit\\counter};
+        \node[block] (dac) at (5.3,0.1) {DAC};
+        \coordinate (heldInputX) at (0.2,0);
+        \draw (heldInputX |- cmp.+) node[left] {$V_{\mathrm{SH}}$} -- (cmp.+);
+        \draw[->] (cmp.out) -- node[above,align=center] {Stop/control} (counter.west);
+        \draw[->] (7.9,4.0) node[above] {Clock} -- (counter.north);
+        \draw[->] (counter.south) -- (7.9,0.1) -- (dac.east);
+        \draw (7.9,1.25) node[circ] {} -- (9.3,1.25) node[right,align=left] {Digital\\output};
+        \draw[->] (dac.west) -- node[above] {$V_{\mathrm{DAC}}$} (1.15,0.1) |- (cmp.-);
+        \node[above] at (3.0,3.45) {Comparator};
+    \end{circuitikz}
+    \caption{A 4-bit digital ramp ADC.}
+\end{figure}
+
+\begin{enumerate}
+    \item The counter starts at zero and increments with successive clock pulses.
+    \item The DAC converts the current count to an analogue voltage, producing a rising staircase.
+    \item The comparator compares $V_{\mathrm{SH}}$ with $V_{\mathrm{DAC}}$.
+    \item When $V_{\mathrm{DAC}}$ crosses $V_{\mathrm{SH}}$, the comparator changes state. The count is captured as the digital result and the counter is reset for the next conversion.
+\end{enumerate}
+
+The conversion time depends on the amplitude of the input voltage. Larger input voltages require more clock pulses. The worst case requires approximately $2^N$ counter steps for an $N$-bit ADC, making it slow at high resolutions and difficult to maintain a regular sampling rate when conversions are started successively.
+
+\subsection{Successive Approximation Algorithm (SAA)}
+
+Successive approximation (also known as SAR ADC, for Successive Approximation Register) determines the digital code through a series of comparisons, rather than counting through every possible value. The search begins in the middle of the range and halves the remaining range at each step.
+
+\begin{enumerate}
+    \item Set the Most Significant Bit (MSB) of the trial code to 1, with the remaining bits set to 0.
+    \item Convert the trial code into $V_{\mathrm{DAC}}$ and compare it with $V_{\mathrm{SH}}$.
+    \item Keep the tested bit if $V_{\mathrm{SH}}\geq V_{\mathrm{DAC}}$. Otherwise, clear it.
+    \item Repeat for each successive bit until the Least Significant Bit (LSB) has been tested.
+\end{enumerate}
+
+\subsubsection{Worked Example}
+
+A 3-bit ADC has a range of 0--3 V and a held input voltage of 0.95 V.
+\[
+    \Delta V=\frac{3}{2^3}=0.375\text{ V}.
+\]
+
+\begin{center}
+    \begin{tabular}{clcl}
+        \hline
+        \textbf{Step} & \textbf{Trial code} & $\boldsymbol{V_{\mathrm{DAC}}}$ & \textbf{Decision} \\
+        \hline
+        1 & \texttt{100} & 1.5 V   & Clear MSB \\
+        2 & \texttt{010} & 0.75 V  & Keep middle bit \\
+        3 & \texttt{011} & 1.125 V & Clear LSB \\
+        \hline
+    \end{tabular}
+\end{center}
+
+The final code is \texttt{010} (decimal 2), representing 0.75 V. The quantisation error is 0.20 V. The input belongs to the interval $[0.75,1.125)$ V.
+
+\subsection{Comparison with Digital Ramp ADC}
+
+\begin{center}
+    \begin{tabular}{@{}L{3.5cm}L{4cm}L{4.2cm}@{}}
+        \hline
+        \textbf{Characteristic} & \textbf{Digital ramp} & \textbf{Successive approximation} \\
+        \hline
+        Method & Sequential counting & Binary search \\
+        Conversion time & Depends on input voltage & Fixed for a given configuration \\
+        Worst-case steps & Approximately $2^N$ & $N$ bit comparisons \\
+        Sampling rate & Harder to maintain regularly & Easier to maintain regularly \\
+        \hline
+    \end{tabular}
+\end{center}
+
+Successive approximation is used by the STM32F401 ADC. The sampling rate also depends on acquisition time and conversion overhead. The STM32-specific ADC configuration is covered in Chapter~9.
+
+\section{Self-Assessment Questions}
+
+\begin{enumerate}
+    \item Define digitisation and explain the difference between sampling and quantisation. What three characteristics must be matched to a signal when selecting an ADC?
+    \item Define dynamic range, linear region and saturation region. Explain how a bipolar signal can be measured by a unipolar ADC, and why an offset alone may not be sufficient.
+    \item Determine the number of quantisation levels and quantisation interval of a 12-bit ADC with a 0--3.3 V input range. Explain how one additional bit affects these quantities.
+    \item Define quantisation error. For a 3-bit ADC with a 0--4 V range, determine the digital code and quantisation error for a 2.3 V input using the quantisation model in this lecture.
+    \item Compare a 14-bit ADC with a $\pm 5$ V range and a 16-bit ADC with a $\pm 30$ V range. Which has the smaller quantisation interval? What additional condition must be satisfied when selecting it?
+    \item State the Nyquist criterion and calculate the minimum sampling frequency for a signal with a maximum frequency component of 18 kHz. Explain why a higher sampling rate might be selected.
+    \item Define aliasing and explain the role of an anti-aliasing filter, including why the filter is needed even when the expected signal satisfies the Nyquist criterion.
+    \item Draw a sample-and-hold circuit and explain its operation, including the function of the voltage buffer and the meaning of acquisition time.
+    \item Draw a digital ramp ADC and explain its operation. Why does its conversion time depend on the input voltage?
+    \item Using successive approximation, determine the digital code of a 3-bit ADC with a 0--4 V range and an input voltage of 2.8 V. Show each trial code and decision. Explain the advantages over a digital ramp ADC.
+\end{enumerate}
 
 \end{document}
