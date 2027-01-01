@@ -25,16 +25,21 @@ By the end of this lecture students will be able to:
     \item \textbf{Nucleo Application Shield}: additional board that plugs into the Nucleo-64 to provide application-specific hardware.
 \end{itemize}
 
-\section{Microcontroller Architecture}
+\section{Architecture of the STM32}
+
+% Based on slide 9: Architecture of the STM32.
+The STM32F401RE is a microcontroller manufactured by STMicroelectronics. It integrates an Arm Cortex-M4 core with memory, input/output hardware and other peripherals on a single integrated circuit.
 
 \begin{itemize}
-    \item \textbf{CPU (Central Processing Unit)}: executes program instructions.
-    \item \textbf{Core}: comprises the CPU and supporting hardware, including interfaces to the rest of the microcontroller.
-    \item \textbf{Microprocessor}: a CPU implemented as an integrated circuit.
-    \item \textbf{Microcontroller}: incorporates the core, memory, GPIO, on-chip peripherals and buses on a single integrated circuit.
+    \item \textbf{Core}: contains the CPU (Central Processing Unit), which executes instructions, and supporting hardware.
+    % The CPU uses an ALU (Arithmetic Logic Unit) for arithmetic and logical operations and an FPU (Floating-Point Unit) for hardware floating-point arithmetic.
+    The Cortex-M4 core operates at up to 84\,MHz in the STM32F401RE.
+    \item \textbf{Memory}: 512\,KiB of non-volatile Flash for program storage and 96\,KiB of volatile SRAM for working data.
+    \item \textbf{GPIO ports (General-Purpose Input/Output)}: groups of pins used to exchange digital signals with external circuitry. The device architecture includes ports A--E and H, although not all pins are exposed on every package.
+    \item \textbf{On-chip peripheral devices}: dedicated hardware that performs specialised functions, \textit{e.g. an analogue-to-digital converter (ADC), timers and serial communication interfaces}.
 \end{itemize}
 
-Arm develops the Cortex-M4 core. Within it, the CPU uses an \textbf{ALU (Arithmetic Logic Unit)} to perform arithmetic and logical operations. The version used in the STM32F401RE also has an \textbf{FPU (Floating-Point Unit)} for floating-point arithmetic in hardware. STMicroelectronics incorporates this core in the microcontroller alongside its memory and peripheral devices.
+Unlike a microprocessor, which primarily provides a CPU, a microcontroller integrates these components on the same chip. Internal buses connect the core, memory and peripherals, as illustrated in the architecture diagram in the following subsection.
 
 \subsection{Buses}
 
@@ -144,7 +149,9 @@ The \textbf{register bank} is a collection of fast storage locations within the 
 
 R0--R7 are low registers and R8--R12 are high registers. The compiler allocates general-purpose registers when generating machine code.
 
-The PSR (Program Status Register) contains processor status information, including \textbf{processor flags} that reflect conditions resulting from CPU operations. Common flags are N (negative), Z (zero), C (carry) and V (signed overflow). Other special registers are discussed later.
+The \textbf{PSR (Program Status Register)} contains processor status information, including \textbf{processor flags} that reflect conditions resulting from CPU operations.
+% Common flags are N (negative), Z (zero), C (carry) and V (signed overflow).
+Other special registers are discussed later.
 
 \section{Memory Map}
 
@@ -156,29 +163,29 @@ A 32-bit address can identify one of $2^{32}$ byte locations:
 \]
 This is the maximum \textbf{address space}, not the amount of physical memory installed. A \textbf{memory map} identifies which address ranges correspond to components such as Flash, SRAM and peripheral registers. Some addresses may be unused or reserved.
 
-The main regions of the Cortex-M4 address space are:
+% The main regions of the Cortex-M4 address space are:
 
-\begin{center}
-    \begin{tabular}{ll}
-        \hline
-        \textbf{Address range} & \textbf{Region} \\
-        \hline
-        \texttt{0x00000000}--\texttt{0x1FFFFFFF} & Code \\
-        \texttt{0x20000000}--\texttt{0x3FFFFFFF} & SRAM \\
-        \texttt{0x40000000}--\texttt{0x5FFFFFFF} & Peripherals \\
-        \texttt{0x60000000}--\texttt{0x9FFFFFFF} & External RAM \\
-        \texttt{0xA0000000}--\texttt{0xDFFFFFFF} & External devices \\
-        \texttt{0xE0000000}--\texttt{0xFFFFFFFF} & System and private peripherals \\
-        \hline
-    \end{tabular}
-\end{center}
+% \begin{center}
+%     \begin{tabular}{ll}
+%         \hline
+%         \textbf{Address range} & \textbf{Region} \\
+%         \hline
+%         \texttt{0x00000000}--\texttt{0x1FFFFFFF} & Code \\
+%         \texttt{0x20000000}--\texttt{0x3FFFFFFF} & SRAM \\
+%         \texttt{0x40000000}--\texttt{0x5FFFFFFF} & Peripherals \\
+%         \texttt{0x60000000}--\texttt{0x9FFFFFFF} & External RAM \\
+%         \texttt{0xA0000000}--\texttt{0xDFFFFFFF} & External devices \\
+%         \texttt{0xE0000000}--\texttt{0xFFFFFFFF} & System and private peripherals \\
+%         \hline
+%     \end{tabular}
+% \end{center}
 
-The Cortex-M4 provides separate memory interfaces:
-\begin{itemize}
-    \item \textbf{I-Code bus}: instruction fetches from the code region.
-    \item \textbf{D-Code bus}: data accesses in the code region.
-    \item \textbf{System bus}: access to system memory and peripherals.
-\end{itemize}
+% The Cortex-M4 provides separate memory interfaces:
+% \begin{itemize}
+%     \item \textbf{I-Code bus}: instruction fetches from the code region.
+%     \item \textbf{D-Code bus}: data accesses in the code region.
+%     \item \textbf{System bus}: access to system memory and peripherals.
+% \end{itemize}
 
 \subsection{Memory-Mapped Peripherals}
 
@@ -212,7 +219,7 @@ The reference manual specifies register addresses, bit fields and permitted read
 
 A clock is a periodic signal used to synchronise the operation of the CPU and other microcontroller components. A \textbf{clock tree} distributes clock signals from their sources through selectors and dividers. A \textbf{prescaler} is a circuit that divides a clock frequency by a configurable factor.
 
-\textbf{SYSCLK} is the main system clock. The AHB prescaler divides it to produce \textbf{HCLK}, which clocks the CPU and AHB. Separate APB prescalers derive \textbf{PCLK1} and \textbf{PCLK2} from HCLK to clock APB1 and APB2 peripherals respectively.
+\textbf{SYSCLK} is the main system clock. Bus and peripheral clocks are derived from clock sources through the clock tree, often using division factors called prescalers.
 
 Three options for the SYSCLK source are:
 \begin{itemize}
@@ -273,14 +280,14 @@ Higher levels of abstraction generally simplify programming and reduce the amoun
 
 \begin{enumerate}
     \item Distinguish between the Nucleo-64 board, STM32F401RE microcontroller and Nucleo Application Shield.
-    \item What is the difference between the CPU, microprocessor, Cortex-M4 core and STM32 microcontroller? What are the roles of the ALU and FPU?
+    \item Describe the main components of the STM32F401RE microcontroller and explain the role of the Cortex-M4 core. How does a microcontroller differ from a microprocessor?
     \item Describe the roles of AHB and APB and explain how they are connected.
     \item Explain RISC and word length. Does a 32-bit processor necessarily use 32-bit instruction encodings?
     \item Explain the three stages of CPU instruction execution, including the role of the instruction register, and how pipelining improves throughput. How many cycles are required for eight instructions in an ideal three-stage pipeline?
-    \item What is a register bank? Explain the roles of SP, LR, PC and processor flags.
-    \item Compare Flash and SRAM. Why does a 32-bit address space not mean that the STM32 contains 4 GiB of physical memory? Which region is used for peripheral registers?
+    \item What is a register bank? Explain the roles of SP, LR, PC and PSR.
+    \item Compare Flash and SRAM. Explain the purpose of a memory map and why a 32-bit address space does not imply 4 GiB of physical memory.
     \item Explain how the CPU accesses on-chip peripherals and distinguish between status, control and data registers.
-    \item Name the three possible SYSCLK sources and explain how HCLK, PCLK1 and PCLK2 are derived. Calculate the PLL clock frequency for a 16\,MHz input, $M=16$, $N=336$ and $P=4$.
+    \item Name the three possible SYSCLK sources and explain the purpose of a prescaler. Calculate the PLL clock frequency for a 16\,MHz input, $M=16$, $N=336$ and $P=4$.
     \item List the five methods of programming an STM32 and explain the trade-off between high-level and low-level programming.
 \end{enumerate}
 
