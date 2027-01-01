@@ -36,3 +36,6 @@
 # Python helpers
 __pycache__/
 *.pyc
+
+# Private revision prompts
+/PROMPTS.md

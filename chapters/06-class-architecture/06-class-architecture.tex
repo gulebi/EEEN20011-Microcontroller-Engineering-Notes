@@ -4,6 +4,233 @@
 
 \noteschapter{6}{Class Architecture}
 
-% Pending: add concise personal notes after studying the lecture.
+% Sources: Week 3 Lecture 6 Notes Class Architecture.pdf and
+% Week 3 Lecture 6 Video Transcript.txt (2026/27).
+
+\section{Learning Outcomes}
+
+By the end of this lecture students will be able to:
+\begin{itemize}
+    \item Recognise the basic structure of a C++ class
+    \item Explain the concepts of data members, member functions, constructors and overloading
+    \item Execute public member functions from outside a class
+    \item Implement a class in C++
+\end{itemize}
+
+\section{Class Structure}
+
+A C++ class definition starts with the keyword \texttt{class}, followed by the class name and a body enclosed in braces. A semicolon is required after the closing brace.
+
+\begin{verbatim}
+class MyClass {
+public:
+    // Public members
+protected:
+    // Protected members
+private:
+    // Private members
+};
+\end{verbatim}
+
+\begin{itemize}
+    \item \textbf{Data members}: variables declared within the class that describe the properties and state of an object.
+    \item \textbf{Member functions}: functions belonging to the class that define its behaviour and may access or modify its data members.
+\end{itemize}
+
+Both data members and member functions are declared within class scope and are subject to the access specifiers \texttt{public}, \texttt{private} and \texttt{protected}.
+
+The course defines member functions directly within the class body to simplify coursework support and assessment. C++ also permits separating their declarations from their definitions.
+
+\subsection{Class Design}
+
+Class design begins by specifying what objects of the class need to represent and which operations they must support. The required data members and member functions can then be identified before the implementation is written.
+
+For example, for an imaginary rectangle class, the length and width are the data members. Its member functions can calculate the area, retrieve the dimensions, check whether it is a square and transpose it.
+
+\section{Constructors}
+
+A \textbf{constructor} is a special member function that initialises an object when it is created, establishing the state required for the object to be used correctly.
+
+\begin{itemize}
+    \item It has the same name as the class.
+    \item It has no return type, not even \texttt{void}.
+    \item It is called automatically when an object is created.
+\end{itemize}
+
+\subsection{Member Initialisation List}
+
+A \textbf{member initialisation list} initialises data members before the constructor body executes. It follows the colon after the constructor's parameter list.
+
+\begin{verbatim}
+class Rectangle {
+private:
+    float l, w;
+
+public:
+    Rectangle(float length, float width)
+        : l(length), w(width) {}
+};
+\end{verbatim}
+
+\texttt{l(length)} initialises the data member \texttt{l} with the value of the parameter \texttt{length}. Similarly, \texttt{w(width)} initialises \texttt{w}.
+
+When \texttt{Rectangle r1(3, 4)} is executed, the constructor sets the initial dimensions to 3 and 4. Any additional code in the constructor body then executes before construction is completed. The body may be empty, but its braces are still required in a function definition.
+
+It is also possible to assign values in the constructor body:
+
+\begin{verbatim}
+Rectangle(float length, float width) {
+    l = length;
+    w = width;
+}
+\end{verbatim}
+
+For these simple data members, the final values are the same. However, assignment in the body takes place after member initialisation. The course uses the member initialisation list format.
+
+\section{Overloading}
+
+\textbf{Function overloading} allows multiple functions with the same name but distinguishable parameter lists. The compiler selects the appropriate overload based on the arguments supplied.
+
+\subsection{Constructor Overloading}
+
+Multiple constructors allow objects of the same class to be initialised in different ways. For example, one constructor can accept separate dimensions, while another creates a square using a single argument:
+
+\begin{verbatim}
+Rectangle(float length, float width)
+    : l(length), w(width) {}
+
+Rectangle(float side)
+    : l(side), w(side) {}
+\end{verbatim}
+
+\begin{verbatim}
+Rectangle r1(4, 2);  // l = 4, w = 2
+Rectangle r2(3);     // l = 3, w = 3
+\end{verbatim}
+
+\subsection{Function Signatures}
+
+For the overloads considered here, a \textbf{function signature} distinguishes functions by their name, number of parameters and the types of those parameters in order. Parameter names and the return type do not distinguish these overloads.
+
+The following constructors illustrate valid and conflicting signatures:
+
+\begin{center}
+    \begin{tabular}{@{}L{8.6cm}L{3.8cm}@{}}
+        \hline
+        \textbf{Constructor} & \textbf{Result} \\
+        \hline
+        \texttt{Rectangle(int l, int w)} & Valid \\
+        \texttt{Rectangle(float l, float w)} & Valid \\
+        \texttt{Rectangle(float l)} & Valid \\
+        \texttt{Rectangle(float l, float w, float a)} & Valid \\
+        \texttt{Rectangle(float l, float a)} & Conflicts with row 2 \\
+        \hline
+    \end{tabular}
+\end{center}
+
+Functions cannot be overloaded solely by changing their return type:
+
+\begin{verbatim}
+float product(float a, float b);         // Valid
+float product(float a, float b, float c); // Valid
+float product(int a, int b);             // Valid
+int product(int a, int b);               // Conflict
+\end{verbatim}
+
+The final declaration conflicts with the preceding declaration because their parameter types are identical, despite the different return types.
+
+\section{Member Functions}
+
+\textbf{Getters} provide read-only access to private data members by returning their values without allowing direct modification.
+
+Transposing a rectangle requires swapping its length and width. A temporary variable preserves the original length before it is overwritten.
+
+\subsection{Complete Rectangle Class}
+
+\begin{verbatim}
+class Rectangle {
+private:
+    float l, w;
+
+public:
+    Rectangle(float length, float width)
+        : l(length), w(width) {}
+
+    Rectangle(float side)
+        : l(side), w(side) {}
+
+    float area() {
+        return l * w;
+    }
+
+    float getLength() {
+        return l;
+    }
+
+    float getWidth() {
+        return w;
+    }
+
+    bool isSquare() {
+        return l == w;
+    }
+
+    void transpose() {
+        float temp = l;
+        l = w;
+        w = temp;
+    }
+};
+\end{verbatim}
+
+In C++, \texttt{area()} and \texttt{area(void)} are equivalent. Both indicate that the function takes no arguments.
+
+\subsection{Interacting with an Object}
+
+Public member functions can be called using the object name followed by the dot operator and the function name:
+
+\begin{verbatim}
+Rectangle rect1(3, 4);
+Rectangle rect2(5);
+
+float a = rect1.area();       // 12
+bool s = rect2.isSquare();    // true
+
+rect1.transpose();
+float length = rect1.getLength(); // 4
+float width = rect1.getWidth();   // 3
+
+rect1.l = 10;   // Compilation error: l is private
+\end{verbatim}
+
+% The lecturer notes that much of this material supports the programming coursework. The concepts remain examinable, but revision should focus on interpreting class definitions and short code examples rather than memorising the full implementation.
+
+\section{Self-Assessment Questions}
+
+\begin{enumerate}
+    \item Describe the basic structure of a C++ class and explain the difference between data members and member functions.
+    \item Define a constructor and state its three main characteristics.
+    \item What is a member initialisation list? Explain the following constructor:
+\begin{verbatim}
+Rectangle(float length, float width)
+    : l(length), w(width) {}
+\end{verbatim}
+    \item Explain constructor overloading and how the compiler selects the appropriate constructor.
+    \item What determines a function's signature? Can functions be overloaded based solely on their return types?
+    \item Which of the following constructors conflict, and why?
+\begin{verbatim}
+Rectangle(int l, int w);
+Rectangle(float l, float w);
+Rectangle(float l);
+Rectangle(float l, float a);
+\end{verbatim}
+    \item After executing the following code, what values do \texttt{getLength()}, \texttt{getWidth()}, \texttt{area()} and \texttt{isSquare()} return?
+\begin{verbatim}
+Rectangle rect(3, 4);
+rect.transpose();
+\end{verbatim}
+    \item Why might a class provide public getters for its private data members instead of making the data members public?
+    \item Write a constructor and an area member function for a Rectangle class with private data members \texttt{l} and \texttt{w}.
+\end{enumerate}
 
 \end{document}

@@ -29,7 +29,7 @@
         }
     ],
 
-    // "latex-workshop.formatting.latex": "latexindent",
+    "latex-workshop.formatting.latex": "latexindent",
     "latex-workshop.view.pdf.viewer": "tab",
     "latex-workshop.showContextMenu": true,
     "latex-workshop.synctex.afterBuild.enabled": true,
@@ -64,6 +64,7 @@
     },
 
     "[latex]": {
+        "editor.defaultFormatter": "James-Yu.latex-workshop",
         "editor.autoIndent": "full",
         "editor.formatOnSave": false
     },
