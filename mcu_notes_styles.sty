@@ -76,4 +76,49 @@
     before={\vspace{-\parskip}}
 }
 
+% Title page
+\renewcommand{\maketitle}{%
+    \begin{titlepage}
+        \centering
+        \normalfont
+        \setlength{\parskip}{0pt}
+
+        \vspace*{0.28\textheight}
+
+        \scalebox{2}{%
+            \parbox{0.5\textwidth}{%
+                \centering
+                \Huge
+                \setlength{\baselineskip}{31pt}
+                \@title\par
+            }%
+        }\par
+
+        \vspace{0.5cm}
+
+        \scalebox{2}{%
+            \Large\itshape Lecture Notes
+        }\par
+
+        \vspace{1cm}
+
+        \rule{5cm}{0.8pt}\par
+
+        \vspace{1cm}
+
+        \scalebox{2}{\large\@author}\par
+
+        \vfill
+
+        \scalebox{1.5}{%
+            \normalsize Academic Year 2026/27
+        }\par
+
+        \vspace{0.4cm}
+
+        \scalebox{1.5}{\normalsize\@date}\par
+
+    \end{titlepage}
+}
+
 \endinput

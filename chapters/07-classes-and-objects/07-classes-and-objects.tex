@@ -4,6 +4,269 @@
 
 \noteschapter{7}{Classes and Objects}
 
-% Pending: add concise personal notes after studying the lecture.
+% Sources: Week 3 Lecture 7 Asynchronous Notes Classes and Objects.pdf
+% and the four associated C++ example programs (2026/27).
+
+\section{Learning Outcomes}
+
+By the end of this lecture students will be able to:
+\begin{itemize}
+    \item Execute member functions using a pointer to an object
+    \item List the different types of member functions
+    \item Explain the concept of static data members; and const and static member functions
+    \item Implement static member functions and data members; and const member functions in C++ programs
+    \item State the rationale for why the this keyword is required in C++
+    \item Give examples of where the this keyword might be used
+\end{itemize}
+
+\section{Pointers to Objects}
+
+A pointer to an object stores its memory address rather than creating a new object. Consider the Rectangle class from Section~6.5.1:
+
+\begin{verbatim}
+Rectangle rect1(3, 4);
+Rectangle* rect4 = &rect1;
+
+float a = rect1.area();   // 12
+float b = rect4->area();  // 12
+\end{verbatim}
+
+The asterisk has two different uses in this example:
+\begin{itemize}
+    \item \texttt{Rectangle* rect4} declares \texttt{rect4} as a pointer to a Rectangle object. Here, the asterisk is part of the declaration.
+    \item \texttt{*rect4} uses the \textbf{dereference operator} to access the object at the stored address.
+\end{itemize}
+
+The \textbf{address-of operator} (\texttt{\&}) obtains the address of an existing object, while the \textbf{member access operator} (\texttt{->}) accesses a member through a pointer. The expressions \texttt{rect4->area()} and \texttt{(*rect4).area()} are equivalent.
+
+\begin{center}
+    \begin{tabular}{@{}L{4cm}L{8.4cm}@{}}
+        \hline
+        \textbf{Notation} & \textbf{Purpose} \\
+        \hline
+        \texttt{Rectangle* ptr} & Declare a pointer to a Rectangle object \\
+        \texttt{\&rect1} & Obtain the address of an object \\
+        \texttt{*ptr} & Dereference a pointer \\
+        \texttt{rect1.area()} & Access a member directly through an object \\
+        \texttt{ptr->area()} & Access a member through a pointer \\
+        \hline
+    \end{tabular}
+\end{center}
+
+\section{Types of Member Functions}
+
+\begin{itemize}
+    \item \textbf{Selector}: reads the state of an object without changing it, \textit{e.g. a getter, an area calculation or a comparison}.
+    \item \textbf{Modifier}: can modify the state of an object, \textit{e.g. a setter or a function that swaps dimensions}.
+    \item \textbf{Constructor}: initialises an object upon creation.
+    \item \textbf{Destructor}: performs clean-up when an object is destroyed.
+    \item \textbf{Iterator}: supports sequential access to elements.
+\end{itemize}
+
+Destructors and iterators are not covered in detail in this lecture.
+
+A \textbf{setter} is a modifier that updates a data member through a controlled public interface rather than exposing the data member directly.
+
+\begin{verbatim}
+void setLength(float length) {
+    l = length;
+}
+\end{verbatim}
+
+Using a setter allows input validation and simplifies debugging by restricting where external code can change the state of an object.
+
+\section{Const Member Functions}
+
+A \textbf{const member function} cannot modify the ordinary non-static data members of the object through which it is called. It protects the object's state from accidental modification.
+
+\begin{verbatim}
+float getLength() const {
+    return l;
+}
+
+float area() const {
+    return l * w;
+}
+\end{verbatim}
+
+The \texttt{const} qualifier follows the parameter list and applies to the member function, not its return type. Selectors should generally be declared as \texttt{const}, whereas a modifier that changes the object's state cannot be const.
+
+\section{The \texttt{this} Pointer}
+
+When an object calls a non-static member function, C++ automatically provides the function with a pointer to that object. This pointer is accessible within the function using the keyword \texttt{this}.
+
+Objects of the same class share the same compiled member function code, but each has its own non-static data members. The \textbf{\texttt{this} pointer} identifies whose data the function is operating on.
+
+% \begin{verbatim}
+% Rectangle rect1(3, 4);
+% Rectangle rect2(5, 5);
+
+% rect1.setLength(8);  // this points to rect1
+% rect2.setLength(9);  // this points to rect2
+% \end{verbatim}
+
+The setter from Section~7.3 can be written using an explicit reference to the current object:
+
+\begin{verbatim}
+void setLength(float length) {
+    this->l = length;
+}
+\end{verbatim}
+
+The statements \texttt{l = length} and \texttt{this->l = length} have the same effect here. Specifying \texttt{this} explicitly is useful when a function parameter has the same name as a data member.
+
+\begin{verbatim}
+void setLength(float l) {
+    l = l;  // Only assigns the parameter to itself
+}
+\end{verbatim}
+
+The parameter hides the data member with the same name. To update the object's data member, use:
+
+\begin{verbatim}
+void setLength(float l) {
+    this->l = l;
+}
+\end{verbatim}
+
+Here, \texttt{this->l} refers to the data member of the current object, while \texttt{l} refers to the parameter.
+
+\section{Static Variables}
+
+A \textbf{static local variable} retains its value between function calls. Its storage persists throughout the program's execution, and its initialisation is not repeated for each call.
+
+\begin{verbatim}
+void counter() {
+    static int count = 0;
+    printf("%d\n", count);
+    count++;
+}
+
+counter();  // 0
+counter();  // 1
+counter();  // 2
+\end{verbatim}
+
+Without \texttt{static}, the variable would be reinitialised to zero each time \texttt{counter()} executes. The scope of the static local variable remains limited to its function or block.
+
+\section{Static Data Members}
+
+A \textbf{static data member} belongs to the class rather than to an individual object.
+
+\begin{itemize}
+    \item Only one instance of the data member exists for the class, whereas each object has its own non-static data members.
+    \item All objects of the class share the same value. A change made through one object is visible to the others.
+    \item It can be accessed through the class without creating an object, subject to its access specifier.
+\end{itemize}
+
+A static data member can be used as a shared counter. In the following example, both constructors increment \texttt{number\_of\_rects}.
+
+\begin{verbatim}
+class Rectangle {
+private:
+    float l, w;
+
+public:
+    static int number_of_rects;
+
+    Rectangle(float length, float width)
+        : l(length), w(width) {
+        number_of_rects++;
+    }
+
+    Rectangle(float side)
+        : l(side), w(side) {
+        number_of_rects++;
+    }
+};
+
+int Rectangle::number_of_rects = 0;
+\end{verbatim}
+
+In this example, the static data member is declared inside the class and defined and initialised outside it. The \textbf{scope resolution operator} (\texttt{::}) identifies the class to which the data member belongs.
+
+\begin{verbatim}
+Rectangle rect1(3, 4);
+Rectangle rect2(5);
+Rectangle* ptr = &rect1;
+
+rect1.number_of_rects;       // 2
+rect2.number_of_rects;       // 2
+Rectangle::number_of_rects;  // 2
+\end{verbatim}
+
+Creating a pointer does not call a constructor, so the counter is unchanged. The counter records how many times either of these constructors has been called, rather than how many objects currently exist.
+
+\section{Static Member Functions}
+
+A \textbf{static member function} belongs to the class and does not operate on a particular object.
+
+\begin{itemize}
+    \item It does not receive a \texttt{this} pointer.
+    \item It can directly access static data members.
+    \item It cannot directly access non-static data members without specifying an object.
+    \item It can be called without creating an object.
+\end{itemize}
+
+The following function can be added to the public section of the Rectangle class to display the shared counter:
+
+\begin{verbatim}
+static void printNumberOfRects() {
+    printf("%d\n", number_of_rects);
+}
+\end{verbatim}
+
+The function can be called either through the class using the scope resolution operator or through an existing object:
+
+\begin{verbatim}
+Rectangle::printNumberOfRects();
+rect1.printNumberOfRects();
+\end{verbatim}
+
+\section{Scope Control}
+
+\textbf{Scope} describes the region of a program in which a declared name is visible.
+
+\begin{itemize}
+    \item \textbf{Local scope}: a local variable is visible from its declaration to the end of its enclosing block. \textit{e.g. the temporary variable inside transpose()} (Section~6.5.1).
+    \item \textbf{Class scope}: data members are in scope throughout their class and can be referenced by its member functions, \textit{e.g. the length and width of Rectangle} (Section~6.5.1).
+    \item \textbf{File scope}: a name declared at file level is visible within the corresponding part of the file from its declaration, \textit{e.g. a global variable declared before main()}.
+\end{itemize}
+
+The definition of \texttt{number\_of\_rects} in Section~7.7 is placed at file level. It remains a member of the class. It can be accessed from outside the class using its qualified name, subject to its access specifier.
+
+Scope determines name visibility, whereas access specifiers control permitted access to class members.
+
+\textbf{Lifetime} describes how long a variable exists. A static local variable has local scope, but its lifetime extends until program termination.
+
+\section{Self-Assessment Questions}
+
+\begin{enumerate}
+    \item Explain how a pointer differs from an object. Given a pointer \texttt{ptr} to a Rectangle object, write two equivalent expressions that call its \texttt{area()} member function.
+    \item List the different types of member functions. Classify \texttt{getLength()}, \texttt{area()}, \texttt{setLength()} and \texttt{transpose()} as selectors or modifiers.
+    \item Explain why a public setter is preferable to a public data member.
+    \item What is a const member function? Write a const member function that returns the area of a rectangle.
+    \item Explain why C++ provides a \texttt{this} pointer to non-static member functions.
+    \item Explain the problem with the following function and correct it:
+\begin{verbatim}
+void setLength(float l) { l = l; }
+\end{verbatim}
+    \item What is a static local variable? Determine the values returned by three consecutive calls to this function:
+\begin{verbatim}
+int counter() {
+    static int count = 0;
+    return ++count;
+}
+\end{verbatim}
+    \item Explain the difference between static and non-static data members. Write the line of code required to define and initialise a static integer data member \texttt{total\_students} of a class \texttt{Student} to zero.
+    \item Given the Rectangle class containing the counter introduced in this lecture, determine its value after each of the following lines:
+\begin{verbatim}
+Rectangle rect1(3, 4);
+Rectangle rect2(5);
+Rectangle* ptr = &rect1;
+\end{verbatim}
+    \item Explain the properties of a static member function. Why can it not directly access non-static data members? Show two ways to call \texttt{printNumberOfRects()}.
+    \item Define scope and distinguish local scope, class scope and file scope. State the scope of a local static variable and explain how this differs from its lifetime.
+\end{enumerate}
 
 \end{document}
