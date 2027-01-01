@@ -4,6 +4,310 @@
 
 \noteschapter{9}{Analogue-to-Digital Conversion on the STM32}
 
-% Pending: add concise personal notes after studying the lecture.
+% Sources: Week 4 Lecture 9 Asynchronous Notes Analogue to Digital Conversion on the STM32.pdf,
+% pp. 3--19, all five associated video transcripts and Week 4 Lecture 9 ADC Example.cpp (2026/27).
+
+\section{Learning Outcomes}
+
+By the end of this lecture students will be able to:
+\begin{itemize}
+    \item Describe the way in which the STM32 shares its ADC between I/O pins
+    \item Identify the flags that are used to identify the stages of analogue to digital conversion process
+    \item Explain the roles of important ADC parameters such as clock speeds, data alignment, conversion time and reference voltages
+    \item Recognise the main registers used to configure, control and read data from the STM32's ADC
+    \item Use the STM32's ADC to read an analogue voltage in Mbed
+\end{itemize}
+
+\section{STM32 ADC Architecture}
+
+The STM32F401RE has a single 12-bit successive approximation ADC (ADC1), connected to the APB2 bus. It is an on-chip peripheral with 19 possible input channels:
+\begin{itemize}
+    \item 16 external GPIO pins capable of analogue input.
+    \item 3 internal sources: temperature sensor, battery monitor and internal reference voltage.
+\end{itemize}
+
+An external ADC can also be used when the on-chip ADC does not meet the application's requirements.
+
+\subsection{Multiplexing ADC Inputs}
+
+An \textbf{analogue multiplexer} selects one of the available input channels and connects it electrically to the sample-and-hold circuit. The channels share a single ADC and are therefore sampled sequentially, not simultaneously. Software controls the channel selection and initiates sampling.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[every node/.style={font=\small},block/.style={draw,rounded corners,minimum height=1.05cm,align=center,inner sep=4pt}]
+        \node[block,minimum width=3.3cm] (gpio) at (0,0.85) {16 external\\GPIO inputs};
+        \node[block,minimum width=3.3cm] (internal) at (0,-0.85) {3 internal\\analogue sources};
+        \node[block,minimum width=2.3cm,minimum height=1.6cm] (mux) at (3.45,0) {Analogue\\multiplexer};
+        \node[block,minimum width=2.2cm] (sh) at (6.2,0) {Sample\\and hold};
+        \node[block,minimum width=2.1cm] (adc) at (8.9,0) {12-bit\\SAA ADC};
+        \draw[->,thick] (gpio.east) -- ++(0.3,0) |- ([yshift=4.5mm]mux.west);
+        \draw[->,thick] (internal.east) -- ++(0.3,0) |- ([yshift=-4.5mm]mux.west);
+        \draw[->,thick] (mux.east) -- (sh.west);
+        \draw[->,thick] (sh.east) -- (adc.west);
+        \draw[->] (3.45,1.65) node[above] {Channel selection} -- (mux.north);
+        \draw[->] (adc.south) -- ++(0,-0.6) node[below] {Digital result};
+    \end{tikzpicture}
+    \caption{Sharing the STM32 ADC between external and internal analogue inputs.}
+\end{figure}
+
+An external GPIO pin must first be configured in analogue mode using \texttt{GPIOx\_MODER}. Its analogue input path bypasses the Schmitt trigger, as shown in Section~3.3.1. This preserves the analogue voltage for conversion. GPIO configuration is handled automatically when using Mbed's \texttt{AnalogIn} class.
+
+\section{ADC Operating Modes}
+
+\subsection{Resolution}
+
+The resolution of the STM32 ADC can be configured as 12, 10, 8 or 6 bits. Lower resolution may be preferable for the following reasons:
+\begin{itemize}
+    \item \textbf{Conversion time}: fewer bits can be determined more quickly.
+    \item \textbf{Memory and data handling}: an 8-bit value fits in one byte, whereas a 12-bit value normally occupies two bytes.
+    \item \textbf{Signal-to-noise ratio (SNR)}: variations in the least significant bits may primarily represent noise rather than useful information.
+\end{itemize}
+
+The resolution should be matched to the signal and the measurement requirements rather than automatically selecting the highest available resolution.
+
+\subsection{Conversion Modes}
+
+The ADC can be configured to sample a single channel or a sequence of channels, either once or repeatedly. The course focuses on \textbf{single-channel, single conversion}, in which one measurement is requested from a selected input channel at a time. Other modes, including continuous and injected conversion, are outside the scope of this chapter's practical implementation.
+
+\section{ADC Reference Voltages}
+
+\textbf{Reference voltages} define the minimum and maximum input voltages represented by the ADC. For the purposes of this module, the following values are assumed:
+\[
+    V_{\mathrm{REF}-}=V_{\mathrm{SS}}=0\text{ V},
+    \qquad V_{\mathrm{REF}+}=V_{\mathrm{DD}}=3.3\text{ V}.
+\]
+
+The ADC therefore has an input range of 0--3.3 V. At 12-bit resolution, its output codes range from 0 to 4095, and its quantisation interval is
+\[
+    \Delta V=\frac{V_{\mathrm{REF}+}-V_{\mathrm{REF}-}}{2^{12}}
+    =\frac{3.3}{4096}\approx0.806\text{ mV}.
+\]
+
+\section{Interacting with the ADC}
+
+ADC registers are memory-mapped. They occupy part of the peripheral address space allocated to APB2, as introduced in Chapter~2. Interaction with the ADC involves three stages:
+\begin{enumerate}
+    \item \textbf{Configuration}: select the input channel, clock frequencies, resolution, reference voltages, data alignment and completion notification before sampling.
+    \item \textbf{Control}: enable the ADC and initiate conversion.
+    \item \textbf{Accessing the result}: determine when conversion has finished, read the result and store or process it.
+\end{enumerate}
+
+\subsection{Main ADC Registers}
+
+\begin{center}
+    \begin{tabular}{@{}L{2.5cm}L{2.0cm}L{7.6cm}@{}}
+        \hline
+        \textbf{Register} & \textbf{Type} & \textbf{Purpose} \\
+        \hline
+        \texttt{ADC\_SR}  & Status & Contains ADC status flags. \\
+        \texttt{ADC\_CR1} & Control & Configures ADC parameters. \\
+        \texttt{ADC\_CR2} & Control & Configures and controls ADC operation. \\
+        \texttt{ADC\_DR}  & Data & Contains the latest conversion result. \\
+        \hline
+    \end{tabular}
+\end{center}
+
+\texttt{ADC\_DR} is temporary storage, not a buffer of previous measurements. A result must be retrieved before it is overwritten by a subsequent conversion.
+
+\section{Data Alignment}
+
+The ADC result occupies a 16-bit data field in \texttt{ADC\_DR}, although the maximum resolution is 12 bits. \textbf{Data alignment} determines the position of the valid data bits within this field. Unused bits are zero.
+
+\begin{itemize}
+    \item \textbf{Left alignment}: places the most significant data bit at the upper end of the field.
+    \item \textbf{Right alignment}: places the least significant data bit at bit 0.
+\end{itemize}
+
+In 6-bit mode, alignment is restricted to the lower byte (bits 0--7). Left alignment uses bits 7--2 rather than bits 15--10.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[x=0.61cm,y=0.5cm,every node/.style={font=\small}]
+        \foreach \col in {0,...,15}{
+            \pgfmathtruncatemacro{\bit}{15-\col}
+            \node at (\col+0.5,0.45) {\bit};
+        }
+        \foreach \res/\offset/\side/\row in {12/4/left/0,12/0/right/1,10/6/left/2,10/0/right/3,8/8/left/4,8/0/right/5,6/2/left/6,6/0/right/7}{
+            \node[anchor=east] at (-0.15,-\row-0.5) {\res-bit \side};
+            \foreach \col in {0,...,15}{
+                \pgfmathtruncatemacro{\idx}{15-\col-\offset}
+                \ifnum\idx<0
+                    \node at (\col+0.5,-\row-0.5) {0};
+                \else
+                    \ifnum\idx<\res
+                        \fill[blue!12] (\col,-\row) rectangle (\col+1,-\row-1);
+                        \node at (\col+0.5,-\row-0.5) {$D_{\idx}$};
+                    \else
+                        \node at (\col+0.5,-\row-0.5) {0};
+                    \fi
+                \fi
+                \draw[gray!75] (\col,-\row) rectangle (\col+1,-\row-1);
+            }
+        }
+        \draw[thick] (8,0) -- (8,-8);
+    \end{tikzpicture}
+    \caption{Left and right alignment of ADC data for each available resolution.}
+\end{figure}
+
+For a 12-bit result of \texttt{0xABC}:
+\begin{center}
+    \begin{tabular}{lll}
+        \hline
+        \textbf{Alignment} & \textbf{Binary register contents} & \textbf{Hexadecimal value} \\
+        \hline
+        Right & \texttt{0000 1010 1011 1100} & \texttt{0x0ABC} \\
+        Left  & \texttt{1010 1011 1100 0000} & \texttt{0xABC0} \\
+        \hline
+    \end{tabular}
+\end{center}
+
+Alignment changes the position of the data, not the measured value. A left-aligned result must be interpreted according to its bit position, \textit{e.g. shifting a 12-bit left-aligned value four places to the right}.
+
+\section{ADC Clock Configuration}
+
+The ADC is connected to \textbf{APB2 (Advanced Peripheral Bus 2)}, introduced in Section~2.3.1. Two clock signals are derived from its bus clock (PCLK2):
+\begin{itemize}
+    \item \textbf{Register clock}: operates at the APB2 clock frequency and is used for register access and data transfer.
+    \item \textbf{ADC clock (ADCCLK)}: controls analogue-to-digital conversion. It is derived from APB2 by a \textbf{prescaler}, which divides the clock frequency.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[every node/.style={font=\small},block/.style={draw,rounded corners,minimum width=3.3cm,minimum height=0.85cm,align=center}]
+        \node[block] (apb) at (0,0) {APB2 clock};
+        \node[block] (reg) at (-2.5,-2.5) {Register clock};
+        \node[block] (pres) at (2.5,-1.25) {Prescaler};
+        \node[block] (adc) at (2.5,-2.5) {ADCCLK};
+        \draw (apb.south) -- ++(0,-0.25) coordinate (split);
+        \fill (split) circle (1.5pt);
+        \draw[->] (split) -| (reg.north);
+        \draw[->] (split) -| (pres.north);
+        \draw[->] (pres.south) -- (adc.north);
+    \end{tikzpicture}
+    \caption{Derivation of the two ADC clock signals.}
+\end{figure}
+
+For a prescaler division factor $P$,
+\[
+    f_{\mathrm{ADCCLK}}=\frac{f_{\mathrm{APB2}}}{P}.
+\]
+For example, an APB2 clock of 84 MHz divided by a factor of 4 produces an ADCCLK of 21 MHz.
+
+The register clock is typically faster than the conversion clock, providing time for data transfer and processing during repeated sampling. The ADC clock is not the sampling frequency. Each measurement requires time for acquisition and conversion. A process taking $N_{\mathrm{cycles}}$ ADC clock cycles takes $N_{\mathrm{cycles}}/f_{\mathrm{ADCCLK}}$ seconds.
+
+\section{ADC Conversion Process}
+
+\begin{center}
+    \begin{tabular}{@{}L{2.5cm}L{2.6cm}L{7.0cm}@{}}
+        \hline
+        \textbf{Bit or flag} & \textbf{Register} & \textbf{Purpose} \\
+        \hline
+        \texttt{ADON}     & \texttt{ADC\_CR2} & Enables the ADC. \\
+        \texttt{SWSTART}  & \texttt{ADC\_CR2} & Starts regular conversion. \\
+        \texttt{JSWSTART} & \texttt{ADC\_CR2} & Starts injected conversion. \\
+        \texttt{EOC}      & \texttt{ADC\_SR}  & End of Conversion flag. \\
+        \hline
+    \end{tabular}
+\end{center}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[x=0.94cm,y=0.85cm,every node/.style={font=\small}]
+        \foreach \name/\base in {ADON/4.2,SWSTART/3,ADC\_CLK/1.8,EOC/0.6}{
+            \node[anchor=east] at (-0.15,\base+0.2) {\texttt{\name}};
+            \draw[gray!20] (0,\base) -- (10,\base);
+        }
+        \fill[green!9] (2,0.35) rectangle (8,4.85);
+        \draw[thick,blue!75!black] (0,4.2) -- (0.6,4.2) -- (0.6,4.65) -- (10,4.65);
+        \draw[thick,blue!75!black] (0,3) -- (1.35,3) -- (1.35,3.45) -- (2,3.45) -- (2,3) -- (10,3);
+
+        \foreach \k in {0,...,9}{
+            \draw[thick] (\k,1.8) -- (\k+0.5,1.8) -- (\k+0.5,2.25) -- (\k+1,2.25) -- (\k+1,1.8);
+        }
+        \draw[thick,green!50!black] (0,0.6) -- (8,0.6) -- (8,1.05) -- (9.3,1.05) -- (9.3,0.6) -- (10,0.6);
+        \draw[dashed] (2,0.25) -- (2,4.85);
+        \draw[dashed] (8,0.25) -- (8,4.85);
+        \draw[dashed] (9.3,0.25) -- (9.3,1.3);
+        \draw[<->] (2,0.1) -- node[below] {Acquisition and conversion} (8,0.1);
+        \node[below,align=center] at (9.3,0.1) {Read result\\and clear EOC};
+    \end{tikzpicture}
+    \caption{Simplified ADC timing sequence (not to scale).}
+\end{figure}
+
+The conversion sequence for a single regular measurement is:
+\begin{enumerate}
+    \item Set \texttt{ADON} to enable the ADC.
+    \item Set \texttt{SWSTART} to request conversion. Conversion starts at the next falling edge of the ADC clock in the lecture timing diagram.
+    \item The input voltage is acquired and converted into a digital value, which is placed in \texttt{ADC\_DR}.
+    \item The ADC sets \texttt{EOC} to indicate that the result is ready.
+    \item Read \texttt{ADC\_DR} and ensure that \texttt{EOC} is cleared before the next conversion.
+\end{enumerate}
+
+Completion can be detected by polling a status flag or using interrupts, which are considered in Chapter~10. The precise bit positions and detailed register configuration are not required for this course.
+
+\section{Mbed AnalogIn Class}
+
+The \texttt{AnalogIn} class abstracts the register-level configuration and control of the ADC. A constructor selects the required analogue input pin and configures it for use.
+
+\begin{center}
+    \begin{tabular}{@{}L{6.5cm}L{6cm}@{}}
+        \hline
+        \textbf{API member} & \textbf{Function} \\
+        \hline
+        \texttt{AnalogIn(PinName pin)} & Creates an analogue input on the specified pin. \\
+        \texttt{float read()} & Returns a normalised value between 0.0 and 1.0. \\
+        \texttt{unsigned short read\_u16()} & Returns a scaled integer between 0 and 65535. \\
+        \texttt{float read\_voltage()} & Returns the input voltage in volts. \\
+        \texttt{void set\_reference\_voltage(float vref)} & Sets the reference voltage used for software voltage calculation. \\
+        \texttt{float get\_reference\_voltage()} & Returns the configured software reference voltage. \\
+        \texttt{operator float()} & Shorthand for \texttt{read()}. \\
+        \hline
+    \end{tabular}
+\end{center}
+
+The 16-bit representation returned by \texttt{read\_u16()} does not increase the hardware resolution. The physical ADC is still a 12-bit device. \texttt{set\_reference\_voltage()} specifies the scaling used by \texttt{read\_voltage()} rather than changing the hardware reference voltage.
+
+\subsection{Reading an Analogue Voltage}
+
+For the assumed 0--3.3 V input range, the normalised value returned by \texttt{read()} can be converted to a physical voltage:
+\[
+    V_{\mathrm{in}}=3.3\times\text{normalised value}.
+\]
+
+The Application Shield potentiometer connected to A0 provides a practical example:
+\begin{verbatim}
+AnalogIn analogue_source(A0);
+float adc_in = analogue_source.read();
+float voltage_mV = adc_in * 3300.0f;
+\end{verbatim}
+
+For a normalised reading of 0.4, the voltage is 1.32 V or 1320 mV. The lecture example repeats this measurement and updates the LCD at approximately 100 ms intervals. Alternatively, the ADC value can be read directly in volts by setting the software reference:
+\begin{verbatim}
+analogue_source.set_reference_voltage(3.3f);
+float voltage = analogue_source.read_voltage();
+\end{verbatim}
+
+The conversion operator \texttt{operator float()} also allows the normalised reading to be obtained using \texttt{float value = analogue\_source;} (see Section~4.6.2).
+
+\subsection{Advantages and Limitations}
+
+Mbed simplifies the use of the ADC by applying default parameters, including 12-bit resolution and single-channel, single conversion. The standard \texttt{AnalogIn} API does not expose direct control of resolution, ADC clock, acquisition mode or data alignment.
+
+Lower-level programming may be required for applications needing precise sampling intervals, synchronised channel measurements or custom ADC configuration. This is a practical example of the trade-off between abstraction and control discussed in Chapter~4.
+
+\section{Self-Assessment Questions}
+
+\begin{enumerate}
+    \item Describe how a single ADC is shared between the STM32's external and internal inputs. Why must an analogue GPIO input bypass the Schmitt trigger?
+    \item State which ADC resolutions are available on the STM32 and explain why a lower resolution may be preferable. Which conversion mode is used in this course?
+    \item Explain the purpose of the reference voltages and determine the quantisation interval of a 10-bit ADC with a 0--3.3 V input range.
+    \item State the purpose of \texttt{ADC\_SR}, \texttt{ADC\_CR1}, \texttt{ADC\_CR2} and \texttt{ADC\_DR}. Why must results be retrieved in time?
+    \item Explain the difference between left and right alignment. Represent the 12-bit code \texttt{0x59A} in both formats. Which bit positions are used for a left-aligned 6-bit result?
+    \item Explain the roles of the two ADC clocks. Calculate ADCCLK when APB2 runs at 84 MHz with a prescaler division factor of 8. Why is ADCCLK not equal to the sampling frequency?
+    \item Describe the ADC conversion sequence using \texttt{ADON}, \texttt{SWSTART}, \texttt{EOC} and \texttt{ADC\_DR}.
+    \item Compare \texttt{read()}, \texttt{read\_u16()} and \texttt{read\_voltage()}. Does \texttt{read\_u16()} increase ADC resolution?
+    \item Write a short Mbed example to read an analogue input on A0. If \texttt{read()} returns 0.65, calculate the voltage in volts and millivolts.
+    \item State the advantages and limitations of using \texttt{AnalogIn} rather than register-level programming. Give an example of an application where lower-level control may be required.
+\end{enumerate}
 
 \end{document}
