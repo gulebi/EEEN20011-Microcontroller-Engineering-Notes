@@ -4,6 +4,261 @@
 
 \noteschapter{10}{Introduction to Interrupts}
 
-% Pending: add concise personal notes after studying the lecture.
+% Sources: Week 5 Lecture 10 Notes Introduction to Interrupts.pdf, pp. 3--20,
+% Week 5 Lecture 10 Video Transcript.txt and the two associated example programs.
+
+\section{Learning Outcomes}
+
+By the end of this lecture students will be able to:
+\begin{itemize}
+    \item Compare the difference between polled and interrupt-driven events
+    \item Describe how hardware interrupts can be used to maximise processor efficiency
+    \item Define the concept of an interrupt service routine (ISR)
+    \item List several sources that can generate hardware interrupts
+    \item Explain how a CPU interrupts a main-line program to execute an interrupt service routine
+\end{itemize}
+
+\section{Clock Speeds and Data Rates}
+
+The CPU generally operates faster than its peripheral devices, allowing it to process incoming data without an accumulation of unprocessed information. For example, a CPU may operate at 100 MHz, an ADC conversion clock at 1 MHz and a flashing LED at 5 Hz.
+
+% An \textbf{idle CPU} is available to perform work but has no useful task to execute. A CPU that repeatedly checks the state of a slow peripheral may instead be busy executing instructions without performing useful processing.
+
+\section{Polling-Based Interaction}
+
+\textbf{Polling} is the repeated checking of a device or condition to determine whether an event has occurred. There is a trade-off between the polling frequency and processor efficiency:
+\begin{itemize}
+    \item \textbf{Frequent polling}: reduces response time but consumes more CPU time, leaving less time for other tasks.
+    \item \textbf{Infrequent polling}: reduces polling overhead but increases response time. A short event may be missed if it occurs entirely between checks.
+\end{itemize}
+
+For example, repeatedly checking a GPIO input to detect a button press consumes processor time even when the button is not pressed.
+
+\section{Interrupt-Based Interaction}
+
+An \textbf{interrupt} is an event that temporarily suspends the execution of the main-line program so that the CPU can respond to a specific condition. The peripheral can notify the CPU when attention is required instead of being repeatedly polled.
+
+The CPU can perform other useful work until an interrupt occurs. It then executes the appropriate routine and resumes the main-line program at the point where it was interrupted. On a single CPU core, these tasks execute in turn rather than simultaneously.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[x=0.91cm,y=0.72cm,every node/.style={font=\small}]
+        \foreach \y/\label in {2.4/Frequent polling,1.2/Infrequent polling,0/Interrupt-driven}{
+            \node[anchor=east] at (-0.15,\y+0.31) {\label};
+            \fill[blue!20] (0,\y) rectangle (10,\y+0.62);
+            \draw[gray!70] (0,\y) rectangle (10,\y+0.62);
+        }
+        \foreach \x in {0,1,...,9}{
+            \fill[yellow!65!orange!40] (\x,2.4) rectangle (\x+0.32,3.02);
+            \draw[gray!70] (\x,2.4) rectangle (\x+0.32,3.02);
+        }
+        \foreach \x in {0,4,8}{
+            \fill[yellow!65!orange!40] (\x,1.2) rectangle (\x+0.32,1.82);
+            \draw[gray!70] (\x,1.2) rectangle (\x+0.32,1.82);
+        }
+        \fill[green!35] (6.32,2.4) rectangle (6.92,3.02);
+        \draw[gray!70] (6.32,2.4) rectangle (6.92,3.02);
+        \fill[green!35] (6,0) rectangle (6.6,0.62);
+        \draw[gray!70] (6,0) rectangle (6.6,0.62);
+        \draw[densely dashed] (6,-0.15) -- (6,3.38) node[above] {Event occurs};
+        \node[above] at (8,0.62) {Main task resumes};
+        \draw[->] (0,-0.45) -- (10,-0.45) node[right] {Time};
+        \filldraw[fill=blue!20,draw=gray!70] (0,-1.25) rectangle (0.4,-0.95);
+        \node[anchor=west] at (0.5,-1.1) {Main task};
+        \filldraw[fill=yellow!65!orange!40,draw=gray!70] (3.25,-1.25) rectangle (3.65,-0.95);
+        \node[anchor=west] at (3.75,-1.1) {Polling};
+        \filldraw[fill=green!35,draw=gray!70] (6.1,-1.25) rectangle (6.5,-0.95);
+        \node[anchor=west] at (6.6,-1.1) {Event handling};
+    \end{tikzpicture}
+    \caption{CPU time allocation for a short event detected by frequent polling but missed by infrequent polling.}
+\end{figure}
+
+\section{Interrupt Service Routines}
+
+An \textbf{Interrupt Service Routine (ISR)} is a routine executed in response to an interrupt. \textbf{Interrupt handling} refers to the process of responding to an interrupt and performing the required actions.
+
+The main characteristics of an ISR are:
+\begin{itemize}
+    \item \textbf{Event-driven}: invoked by an interrupt rather than an ordinary function call from the main-line code.
+    \item \textbf{Preconfigured}: the program must establish the relationship between the interrupt source and its ISR in advance.
+    \item \textbf{Transient}: executes temporarily, then returns control to the interrupted program.
+    \item \textbf{Unpredictable}: its occurrence is not necessarily known in advance. An interrupt may occur at different points in the main-line program, recur or never occur.
+    \item \textbf{Efficient}: performs only the necessary operations to minimise the time for which other code is suspended.
+\end{itemize}
+
+An ISR may set a flag, increment a counter, toggle an LED or update a state machine. Lengthy calculations, blocking delays, unbounded loops, \texttt{printf()} and dynamic memory allocation should be avoided in ISRs. More complex processing can be performed by the main-line program after the ISR has indicated that an event has occurred.
+
+An ISR may modify data at a time when the main-line program is using it. This requires careful design to avoid inconsistent program behaviour. Shared data and further interrupt handling considerations are discussed in Chapter~11.
+
+\section{Sources of Interrupts}
+
+Interrupts may originate from hardware events or be generated within software. This lecture focuses on \textbf{hardware interrupts}. Software-generated interrupts and exceptions are considered in Chapter~11.
+
+\begin{center}
+    \begin{tabular}{@{}L{4.2cm}L{8cm}@{}}
+        \hline
+        \textbf{Source} & \textbf{Example event} \\
+        \hline
+        GPIO pin & Rising or falling edge. \\
+        Timer & A specified time interval has elapsed. \\
+        ADC & End of Conversion (EOC). \\
+        Communication interface & A byte of data has been received. \\
+        \hline
+    \end{tabular}
+\end{center}
+
+\subsection{Edge-Triggered Interrupts}
+
+An \textbf{edge-triggered interrupt} responds to a transition in the state of a signal rather than its sustained logic level:
+\begin{itemize}
+    \item \textbf{Rising edge}: transition from logic 0 to logic 1.
+    \item \textbf{Falling edge}: transition from logic 1 to logic 0.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[x=0.95cm,y=0.85cm,every node/.style={font=\small}]
+        \draw[->] (0,-0.35) -- (10,-0.35) node[right] {Time};
+        \draw[->] (0,-0.35) -- (0,1.45);
+        \node[anchor=east] at (-0.1,0) {0};
+        \node[anchor=east] at (-0.1,1) {1};
+        \draw[gray!35,dashed] (0,1) -- (10,1);
+        \draw[thick,blue!75!black] (0,0) -- (2.5,0) -- (2.5,1) -- (7.3,1) -- (7.3,0) -- (10,0);
+        \draw[->,green!45!black,thick] (2.5,0.12) -- (2.5,0.88);
+        \draw[->,red!75!black,thick] (7.3,0.88) -- (7.3,0.12);
+        \node[anchor=west,green!45!black] at (2.7,0.48) {Rising edge};
+        \node[anchor=east,red!75!black] at (7.1,0.48) {Falling edge};
+    \end{tikzpicture}
+    \caption{Rising and falling edges of a digital input signal.}
+\end{figure}
+
+A single rising-edge interrupt is generated by a transition to HIGH, not repeatedly while the pin remains HIGH. Mechanical switch bounce can produce additional edges, but debouncing is outside the scope of this course.
+
+\section{CPU Response to an Interrupt}
+
+The two events that change program execution are the interrupt and the return from its ISR. To resume the interrupted code correctly, the CPU must retain the required information about its previous state.
+
+\subsection{Context}
+
+\textbf{Context} is the processor state required to resume an interrupted program correctly. It typically contains the contents of CPU registers introduced in Section~2.5:
+\begin{itemize}
+    \item \textbf{Program Counter (PC)}: the instruction address required to resume execution.
+    \item \textbf{Status register}: processor status information, including condition flags.
+    \item \textbf{General-purpose registers}: values used by the interrupted code.
+\end{itemize}
+
+These registers may also be modified during execution of an ISR. Their necessary values must therefore be saved to memory before they are overwritten and restored on return.
+
+\subsection{Saving and Restoring Context}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[every node/.style={font=\small},stage/.style={draw,rounded corners,minimum width=5.4cm,minimum height=0.78cm,align=center}]
+        \node[stage,fill=blue!12] (main) at (0,0) {Execute main-line code};
+        \node[stage,fill=yellow!18] (save) at (0,-1.35) {Save context};
+        \node[stage,fill=green!13] (isr) at (0,-2.65) {Execute ISR};
+        \node[stage,fill=yellow!18] (restore) at (0,-3.95) {Restore context};
+        \node[stage,fill=blue!12] (resume) at (0,-5.25) {Resume main-line code};
+        \node[draw,rounded corners,minimum width=2.7cm,minimum height=1.4cm,align=center,fill=gray!8] (memory) at (5,-2.65) {Memory\\(saved context)};
+        \draw[->] (main.south) -- node[right] {Interrupt} (save.north);
+        \draw[->] (save.south) -- (isr.north);
+        \draw[->] (isr.south) -- node[right] {Return} (restore.north);
+        \draw[->] (restore.south) -- (resume.north);
+        \draw[->] (save.east) -| (memory.north);
+        \draw[->] (memory.south) |- (restore.east);
+    \end{tikzpicture}
+    \caption{Saving and restoring processor context during interrupt handling.}
+\end{figure}
+
+The response to an accepted interrupt follows this general sequence:
+\begin{enumerate}
+    \item Suspend the current main-line code and save the necessary context in memory.
+    \item Load the address of the ISR into the Program Counter and execute the ISR.
+    \item On completion of the ISR, restore the saved context, including the return address in the PC.
+    \item Resume the interrupted program at the correct point.
+\end{enumerate}
+
+The lecture illustrates context preservation using a von Neumann architecture, which has shared data and instruction memory. The precise contents of the saved context and the mechanisms of saving and restoring it depend on the processor architecture. Some context is saved automatically, although further information may need to be preserved to ensure correct execution.
+
+Context preservation does not restore all program memory to its previous state. Intentional changes to shared variables made by an ISR may persist after it returns. Manual saving and restoring of CPU registers is not required in the programming exercises for this course.
+
+\section{Practical Comparison in Mbed}
+
+The lecture examples toggle a red LED every five seconds and toggle a green LED in response to pressing a joystick button. Both examples use the following output declarations:
+\begin{verbatim}
+DigitalOut red_led(D5);
+DigitalOut green_led(D9);
+\end{verbatim}
+
+\subsection{Polling Implementation}
+
+\begin{verbatim}
+DigitalIn button(D4);
+
+int main() {
+    while (true) {
+        red_led = !red_led;
+        wait_us(5000000); // Blocking function
+        if (button.read()) {
+            green_led = !green_led;
+        }
+    }
+}
+\end{verbatim}
+
+A \textbf{blocking function} prevents the calling code from continuing until it completes. In this example, \texttt{wait\_us()} blocks the main-line code for five seconds. The button is checked only after each delay, so a press and release that occur during the delay may not be detected.
+
+\subsection{Interrupt Implementation}
+
+\begin{verbatim}
+InterruptIn button(D4);
+
+void buttonISR() {
+    green_led = !green_led;
+}
+
+int main() {
+    button.rise(&buttonISR);
+    while (true) {
+        red_led = !red_led;
+        wait_us(5000000);
+    }
+}
+\end{verbatim}
+
+The \texttt{InterruptIn} object configures the GPIO pin for interrupts. The \texttt{rise()} member function associates a rising edge with the ISR, whose address is passed using the address-of operator (\texttt{\&}). An enabled interrupt can suspend the main-line code even during the blocking delay, after which execution continues. The Mbed interrupt API is covered in detail in Chapter~12.
+
+\section{Polling vs Interrupts}
+
+\begin{center}
+    \begin{tabular}{@{}L{6.1cm}L{6.1cm}@{}}
+        \hline
+        \textbf{Polling} & \textbf{Interrupts} \\
+        \hline
+        Repeatedly checks for events. & Responds to events when they occur. \\
+        CPU time is spent checking even when no event occurs. & CPU time is spent handling actual events. \\
+        Response time depends on the polling interval. & Response time depends on interrupt handling latency. \\
+        Short events may be missed between checks. & Short events can be detected without polling. \\
+        Simple to implement. & Requires configuration and careful ISR design. \\
+        \hline
+    \end{tabular}
+\end{center}
+
+Polling can be suitable for simple programs that respond to few events. Interrupt-driven operation is generally preferable when a system must perform other tasks while responding promptly to peripheral events. Interrupts still introduce processing overhead, so their efficiency depends on the application.
+
+\section{Self-Assessment Questions}
+
+\begin{enumerate}
+    \item Define polling and explain the trade-off between frequent and infrequent polling.
+    \item Define an interrupt and explain how hardware interrupts can improve processor efficiency.
+    \item Define an Interrupt Service Routine (ISR) and state its main characteristics.
+    \item Why should an ISR perform only the minimum necessary operations? Give two examples of suitable ISR operations and two operations that should generally be avoided.
+    \item List four sources of hardware interrupts and give an example of an event generated by each source.
+    \item Explain the difference between rising-edge and falling-edge interrupts. Does a GPIO input remaining HIGH repeatedly generate rising-edge interrupts?
+    \item Define context and explain why it must be saved before executing an ISR. Which CPU registers typically form part of the context?
+    \item Describe the sequence of operations when a CPU responds to an interrupt, including the roles of the Program Counter and the saved context.
+    \item Define a blocking function. Explain why a short button press may be missed by a polling-based program containing a five-second delay and how interrupts solve this problem.
+    \item Under what circumstances may polling be suitable instead of interrupt-driven operation?
+\end{enumerate}
 
 \end{document}
